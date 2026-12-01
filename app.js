@@ -1,4 +1,4 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities } from "./risk.js?v=guide-reviewed-20261127";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup } from "./risk.js?v=reliability-20261201";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -247,7 +247,11 @@ function edit(x) {
 $("cancel").onclick = () => $("editor").close();
 $("editForm").onsubmit = (e) => {
   e.preventDefault();
+  if (!current.id || !["systems","tasks"].includes(page) || (managed && current.role === "viewer")) return;
   const x = Object.fromEntries(new FormData(e.target));
+  x.name = String(x.name || "").trim();
+  if (!x.name || (page === "systems" && !String(x.purpose || "").trim())) { alert("Completa nome e finalità richiesti."); return; }
+  if (page === "systems") x.purpose = x.purpose.trim();
   x.id = editing?.id || crypto.randomUUID();
   const previous = state[page];
   state[page] = editing
@@ -283,7 +287,7 @@ try {
   orgs = JSON.parse(localStorage.getItem("aio-orgs-v2"));
 } catch {}
 const legacy = readLegacy();
-if (!Array.isArray(orgs) || !orgs.length)
+if (!Array.isArray(orgs))
   orgs = legacy
     ? [{ id: "legacy", name: "Organizzazione importata", data: legacy }]
     : [
@@ -336,7 +340,8 @@ const persist = () => {
     return;
   }
   localStorage.setItem("aio-orgs-v2", JSON.stringify(orgs));
-  localStorage.setItem("aio-current", current.id);
+  // The selected organization is intentionally not restored on startup.
+  try { localStorage.setItem("aio-current", current.id); } catch {}
 };
 function syncOrg() {
   $("orgSelect").innerHTML =
@@ -419,11 +424,14 @@ $("orgForm").onsubmit = (e) => {
     e.target.elements.name.reportValidity();
     return;
   }
+  const previous = current;
   current = { ...f, id: crypto.randomUUID(), data: { systems: [], tasks: [] } };
   prepareWorkspace(current);
   orgs.push(current);
   state = current.data;
-  persist();
+  if (!save()) {
+    orgs.pop(); current = previous; state = previous.data; syncOrg(); return;
+  }
   syncOrg();
   $("messages").innerHTML =
     '<div class="bubble">Organizzazione creata. Come posso aiutarti?</div>';
@@ -473,7 +481,7 @@ function renderExtra() {
       labels[1] +
       '<input name="note" placeholder="' +
       examples[1] +
-      '" required></label><label>Stato<select name="status" required><option value="">Seleziona stato</option><option>Da fare</option><option>In corso</option><option>Completato</option></select></label><button>+ Aggiungi</button></div></form><div class="scroll"><table><thead><tr>' +
+      '" required></label><label>Stato<select name="status" required><option value="">Seleziona stato</option><option>Da fare</option><option>In corso</option><option>Completato</option></select></label><button id="trainingSubmit">+ Aggiungi</button><button type="button" class="secondary" id="cancelTraining" hidden>Annulla</button></div></form><div class="scroll"><table><thead><tr>' +
       labels.map((l) => "<th>" + l + "</th>").join("") +
       "<th>Azioni</th></tr></thead><tbody>" +
       items
@@ -485,7 +493,7 @@ function renderExtra() {
             esc(x.note) +
             "</td><td>" +
             esc(x.status) +
-            '</td><td><button class="secondary" data-remove="' +
+            '</td><td><button class="secondary" data-training-edit="' + i + '">Modifica</button> <button class="secondary" data-remove="' +
             i +
             '">Elimina</button></td></tr>',
         )
@@ -495,11 +503,28 @@ function renderExtra() {
   $("content").innerHTML = h;
   if (page === "consultations") bindConsultations();
   if ($("extraform")) {
+    const trainingForm = $("extraform");
+    let trainingIndex = null;
+    document.querySelectorAll("[data-training-edit]").forEach(button => button.onclick = () => {
+      if (managed && current.role === "viewer") return;
+      trainingIndex = Number(button.dataset.trainingEdit);
+      const record = state.training[trainingIndex];
+      if (!record) return;
+      for (const key of ["name","note","status"]) trainingForm.elements[key].value = record[key] ?? "";
+      trainingForm.elements.status.dispatchEvent(new Event("input", {bubbles:true}));
+      $("trainingSubmit").textContent = "Salva modifica";
+      $("cancelTraining").hidden = false;
+      trainingForm.elements.name.focus();
+    });
+    $("cancelTraining").onclick = () => render();
     $("extraform").onsubmit = (e) => {
       e.preventDefault();
       if (managed && current.role === "viewer") return;
       const previous = state[page] || [];
-      state[page] = [...previous, Object.fromEntries(new FormData(e.target))];
+      const value = Object.fromEntries(new FormData(e.target));
+      value.name = value.name.trim(); value.note = value.note.trim();
+      if (!value.name || !value.note || !trainingOptions.some(option => option[0] === value.status)) { alert("Completa corso, destinatari e stato."); return; }
+      state[page] = trainingIndex === null ? [...previous, value] : previous.map((row,index) => index === trainingIndex ? {...row,...value} : row);
       if (!save()) {
         state[page] = previous;
         return;
@@ -576,6 +601,8 @@ function renderExtra() {
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
+      if (current !== target || (managed && current.role === "viewer")) return;
+      if (!form.elements.name.value.trim()) { alert("Inserisci una denominazione valida."); return; }
       let f = new FormData(form),
         backup = { ...target };
       try {
@@ -593,7 +620,7 @@ function renderExtra() {
           delete target.visuraData;
         }
         for (let k of ["name", "tax", "sector", "contact"])
-          target[k] = f.get(k);
+          target[k] = String(f.get(k) || "").trim();
         persist();
         syncOrg();
         render();
@@ -947,7 +974,7 @@ const docGroups = {
   ],
 };
 function exportValue(record, key) {
-  if (key === "assessment.evidence") return Object.values(record.assessment?.evidence || {}).map(item =>
+  if (key === "assessment.evidence") return Object.values(assessmentEvidence(record.assessment, record.assessment || {})).map(item =>
     item.label + " (" + (item.done ? "verificata" : "da verificare") + ")" + (item.reference ? " · " + item.reference : "")
   ).join("\n");
   if (key.startsWith("assessment.")) return record.assessment?.[key.slice(11)];
@@ -1037,9 +1064,7 @@ function renderDocuments() {
     '</h2><p class="muted">' +
     docGroups[k][1] +
     '</p><div class="doc-actions">' +
-    (k !== "tasks"
-      ? '<button class="secondary" data-csv="' + k + '">↓ Esporta CSV</button>'
-      : "") +
+    '<button class="secondary" data-csv="' + k + '">↓ Esporta CSV</button>' +
     '<button class="secondary" data-pdf="' +
     k +
     '">↓ Esporta PDF</button></div></article>';
@@ -1058,6 +1083,7 @@ function renderDocuments() {
     .querySelectorAll("[data-pdf]")
     .forEach((b) => (b.onclick = () => exportPDF(b.dataset.pdf)));
   $("savePolicy").onclick = () => {
+    if (managed && current.role === "viewer") return;
     const old = state.policyDraft;
     state.policyDraft = $("policyText").value;
     try {
@@ -1263,7 +1289,10 @@ function bindConsultations() {
   };
   form.onsubmit = (event) => {
     event.preventDefault();
+    if (managed && current.role === "viewer") return;
     const value = Object.fromEntries(new FormData(form));
+    value.name = value.name.trim(); value.note = value.note.trim();
+    if (!value.name || !value.note) { alert("Completa titolo e destinatari o esito."); return; }
     const rows = [...state.consultations];
     if (editingIndex === null) rows.push(value);
     else rows[editingIndex] = { ...rows[editingIndex], ...value };
@@ -1284,7 +1313,7 @@ function bindConsultations() {
   document.querySelectorAll("[data-consult-delete]").forEach(
     (button) =>
       (button.onclick = () => {
-        if (confirm("Eliminare questa rilevazione?"))
+        if (!(managed && current.role === "viewer") && confirm("Eliminare questa rilevazione?"))
           commit(
             state.consultations.filter(
               (_, i) => i !== Number(button.dataset.consultDelete),
@@ -1338,6 +1367,7 @@ function bindAssessment() {
   const notice = $("assessmentNotice");
   const readonly = managed && current.role === "viewer";
   const system = state.systems.find(item => item.id === assessmentSystem);
+  const context = () => ({role:form.elements.role.value,scenario:form.elements.scenario.value,transparency:form.elements.transparency.checked});
   const renderResult = (result, previous = {}, showSave = false) => {
     const checks = assessmentChecks(form.elements.scenario.value, form.elements.role.value, form.elements.transparency.checked);
     resultBox.innerHTML = `<h2>${esc(result.title)}</h2><ul>${result.next.map(value => `<li>${esc(value)}</li>`).join("")}</ul>
@@ -1361,18 +1391,25 @@ function bindAssessment() {
         }
       }
       const previousAssessment = system.assessment;
+      const previousHistory = system.assessmentHistory;
+      const changed = previousAssessment && (previousAssessment.role !== context().role || previousAssessment.scenario !== context().scenario || Boolean(previousAssessment.transparency) !== context().transparency);
+      if (changed) system.assessmentHistory = [...(Array.isArray(previousHistory) ? previousHistory : []), previousAssessment];
       system.assessment = {
         role: form.elements.role.value, scenario: form.elements.scenario.value,
         transparency: form.elements.transparency.checked, title: result.title,
         owner: form.elements.owner.value.trim(), review: form.elements.review.value,
         reason: form.elements.reason.value.trim(), date: new Date().toISOString(),
         sourceDate: result.checked,
-        evidence: { ...previousAssessment?.evidence, ...Object.fromEntries(checks.map(check => [check.id, {
+        evidence: Object.fromEntries(checks.map(check => [check.id, {
           label: check.label, done: form.elements["done-" + check.id].checked,
           reference: form.elements["evidence-" + check.id].value.trim()
-        }])) }
+        }]))
       };
-      if (!save()) { system.assessment = previousAssessment; return; }
+      if (!save()) {
+        if (previousAssessment === undefined) delete system.assessment; else system.assessment = previousAssessment;
+        if (previousHistory === undefined) delete system.assessmentHistory; else system.assessmentHistory = previousHistory;
+        return;
+      }
       notice.textContent = managed ? "Valutazione pronta. Premi Salva modifiche sul server per sincronizzarla." : "Valutazione salvata nel Registro IA.";
     };
   };
@@ -1382,7 +1419,11 @@ function bindAssessment() {
   };
   const showResult = () => {
     const result = assess(Object.fromEntries(new FormData(form)));
-    if (result) renderResult(result, system?.assessment?.evidence, true);
+    if (result) {
+      renderResult(result, assessmentEvidence(system?.assessment, context()), true);
+      const saved = system?.assessment;
+      if (saved && (saved.role !== context().role || saved.scenario !== context().scenario || Boolean(saved.transparency) !== context().transparency)) notice.textContent = "Contesto modificato: ricontrolla tutte le evidenze. Al salvataggio la valutazione precedente sarà conservata nella copia JSON.";
+    }
   };
   form.onsubmit = event => { event.preventDefault(); showResult(); };
   for (const key of ["role", "scenario", "transparency"]) {
@@ -1436,7 +1477,8 @@ async function saveManaged() {
   if (busy || !dirty) return;
   busy = true;
   updateAccountStatus();
-  const payload = workspacePayload(current);
+  // Snapshot independent of nested data edited while the request is in flight.
+  const payload = JSON.parse(JSON.stringify(workspacePayload(current)));
   try {
     const { version } = await api("orgs/" + current.id, "PUT", {
       ...payload,
@@ -1561,6 +1603,38 @@ function renderSettings() {
   if (!current.id) $("settingsProfile").disabled = true;
   $("settingsAccess").onclick = () => $("accountPanel").scrollIntoView({behavior:"smooth",block:"start"});
   if ($("exportWorkspace")) $("exportWorkspace").onclick = downloadWorkspace;
+  if (!managed) {
+    const tools = $("content").querySelector(".technical-tools");
+    const block = document.createElement("div");
+    block.innerHTML = `<form id="restoreLocal"><label>Ripristina una copia JSON<input type="file" name="file" accept=".json,application/json" required></label><button type="submit" class="secondary">Importa come nuova organizzazione</button></form><p id="localDataNotice" role="status"></p>${current.id ? '<button type="button" class="secondary" id="deleteLocalOrg">Elimina organizzazione locale</button>' : ""}`;
+    tools.append(block);
+    $("restoreLocal").onsubmit = async event => {
+      event.preventDefault();
+      const form = event.target, button = form.querySelector("button"), notice = $("localDataNotice");
+      button.disabled = true;
+      try {
+        const file = form.elements.file.files[0];
+        if (!file || file.size > 5*1024*1024) throw new Error("Seleziona un file JSON non superiore a 5 MB.");
+        const data = validateWorkspaceBackup(JSON.parse(await file.text()));
+        if (managed) throw new Error("Modalità di archiviazione cambiata. Ripeti l’operazione.");
+        const copy = {...data,id:crypto.randomUUID()}; prepareWorkspace(copy);
+        const previous = orgs;
+        orgs = [...orgs,copy];
+        if (!save()) { orgs = previous; throw new Error("Copia non importata: archivio locale pieno o non disponibile."); }
+        syncOrg(); form.reset(); notice.textContent = "Copia importata. Selezionala dal menu delle organizzazioni.";
+      } catch (error) { notice.textContent = "Importazione non riuscita: " + error.message; }
+      finally { button.disabled = false; }
+    };
+    if ($("deleteLocalOrg")) $("deleteLocalOrg").onclick = () => {
+      if (managed || !current.id || !confirm("Eliminare definitivamente "+current.name+" da questo browser? Scarica prima una copia JSON se vuoi conservarne i dati.")) return;
+      const previousOrgs = orgs, previousCurrent = current;
+      orgs = orgs.filter(org => org.id !== current.id);
+      current = {id:"",name:"",data:{systems:[],tasks:[],consultations:[]}}; state = current.data;
+      if (!save()) { orgs = previousOrgs; current = previousCurrent; state = current.data; return; }
+      $("messages").replaceChildren(); $("question").value = ""; $("chat").hidden = true;
+      syncOrg(); go("settings");
+    };
+  }
   if ($("logout"))
     $("logout").onclick = async () => {
       if (!canLeave()) return;
@@ -1763,6 +1837,7 @@ function render() {
       "[data-consult-edit]",
       "[data-consult-delete]",
       "[data-remove]",
+      "[data-training-edit]",
       "#extraform",
       "#consultForm",
       "#savePolicy",
