@@ -138,6 +138,10 @@ export function createAccountService({db,origin,body,json,error,limit,transactio
       const entry=query();
       if (!entry) throw error(400,"Collegamento non valido o scaduto.");
       let salt,password;
+      if (purpose==="verify") {
+        const user=db.prepare("SELECT * FROM users WHERE id=?").get(entry.user_id);
+        if(!validPassword(value.password)||!await checkPassword(user,value.password))throw error(400,"Inserisci la password dell’account per confermare l’email.");
+      }
       if (purpose==="reset") {
         if (!validPassword(value.password)) throw error(400,"Password da 12 a 128 caratteri.");
         salt=randomBytes(16).toString("hex");
