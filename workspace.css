@@ -248,3 +248,28 @@ main,#content{background:transparent!important}
 #consultForm .consultation-type-icon svg{width:22px;height:22px}
 #consultForm .consultation-type-choice strong{display:block;color:var(--ink);font-size:13px;margin:0 0 4px}
 #consultForm .consultation-type-choice small{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+
+/* Guided screening selectors: visual cues are indicative, not a risk determination. */
+#assessment .screening-picker{min-width:0;width:100%}
+#assessment .screening-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:11px 13px;line-height:1.45;font-weight:550;white-space:normal}
+#assessment .screening-current{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+#assessment .screening-trigger>svg{width:17px;height:17px;flex:none;color:#66509E;transition:transform .18s}
+#assessment .screening-trigger[aria-expanded="true"]>svg{transform:rotate(180deg)}
+#assessment .screening-mini{display:inline-flex;flex:none;color:#66509E}
+#assessment .screening-mini svg{width:19px;height:19px}
+#assessment .screening-options{position:static;width:100%;box-sizing:border-box;margin-top:8px;box-shadow:0 8px 24px #30264C0C}
+#assessment .screening-options[hidden]{display:none}
+#assessment .screening-choice{display:flex;align-items:flex-start;gap:10px;width:100%;padding:11px;border-radius:9px;white-space:normal}
+#assessment .screening-choice>span:last-child{min-width:0;overflow-wrap:anywhere}
+#assessment .screening-choice[aria-pressed="true"]{border-color:#D9C9F8;background:var(--soft-gradient)}
+#assessment .screening-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:10px;background:var(--gradient);color:var(--ink)}
+#assessment .screening-icon svg{width:22px;height:22px}
+#assessment .screening-choice strong{display:block;color:var(--ink);font-size:13px;margin:0 0 4px;line-height:1.4}
+#assessment .screening-choice small{display:block;color:var(--muted);font-size:12px;line-height:1.45;font-weight:400}
+#assessment .screening-icon.screening-critical{background:#FCE3E7;color:#9C3049}
+#assessment .screening-icon.screening-review{background:#FFF1D8;color:#8A561D}
+#assessment .screening-icon.screening-info{background:#E4EFFF;color:#24518A}
+#assessment .screening-mini.screening-critical{color:#9C3049}
+#assessment .screening-mini.screening-review{color:#8A561D}
+#assessment .screening-mini.screening-info{color:#24518A}
+#assessment .assessment-grid>label{min-width:0}
