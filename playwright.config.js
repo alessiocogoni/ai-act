@@ -12,13 +12,17 @@ export default defineConfig({
       : {},
   },
   webServer: {
-    command: "node server.js",
+    command: "node --import ./e2e/mock-mail.js server.js",
     url: baseURL + "/api/status",
     env: {
       PORT: port,
       APP_ORIGIN: baseURL,
       DB_PATH: "private/e2e-" + Date.now() + ".sqlite",
       REGISTRATION_KEY: "test-only-key-at-least-24-characters",
+      ACCOUNT_PILOT_ENABLED: "true",
+      RESEND_API_KEY: "test-mail-only",
+      MAIL_FROM: "test@example.test",
+      TEST_MAIL_FILE: "private/e2e-mail-" + port + ".jsonl",
       OPENAI_API_KEY: "",
       OPENAI_MODEL: "",
     },
