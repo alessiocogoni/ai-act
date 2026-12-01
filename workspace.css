@@ -231,3 +231,20 @@ main,#content{background:transparent!important}
 #profileform .profile-example-choice small{margin:0;color:var(--muted);font-size:12px}
 #profileform .profile-example-note{margin-top:9px}
 #profileform .profile-example-notice{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:#66509E}
+
+/* Consultation type selector, consistent with the guided status menus. */
+#consultForm .consultation-type-picker{min-width:150px}
+#consultForm .consultation-type-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.45;font-weight:550}
+#consultForm .consultation-type-current{display:flex;align-items:center;gap:7px;min-width:0}
+#consultForm .consultation-type-trigger>svg{width:16px;height:16px;flex:none;color:#66509E;transition:transform .18s}
+#consultForm .consultation-type-trigger[aria-expanded="true"]>svg{transform:rotate(180deg)}
+#consultForm .consultation-type-mini{display:inline-flex;color:#66509E}
+#consultForm .consultation-type-mini svg{width:19px;height:19px}
+#consultForm .consultation-type-options{left:0;right:auto}
+#consultForm .consultation-type-options[hidden]{display:none}
+#consultForm .consultation-type-choice{display:flex;align-items:flex-start;gap:10px;width:100%;padding:12px;border-radius:9px}
+#consultForm .consultation-type-choice[aria-pressed="true"]{border-color:#D9C9F8;background:var(--soft-gradient)}
+#consultForm .consultation-type-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:10px;background:var(--gradient);color:var(--ink)}
+#consultForm .consultation-type-icon svg{width:22px;height:22px}
+#consultForm .consultation-type-choice strong{display:block;color:var(--ink);font-size:13px;margin:0 0 4px}
+#consultForm .consultation-type-choice small{display:block;color:var(--muted);font-size:12px;line-height:1.45}
