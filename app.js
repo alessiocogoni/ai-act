@@ -1,6 +1,6 @@
 import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData } from "./risk.js?v=account-profile-20261201";
 
-import { createAccountUI } from "./account-ui.js?v=accounts-pilot-20261201";
+import { createAccountUI } from "./account-ui.js?v=account-verification-v2";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -580,9 +580,7 @@ function renderExtra() {
     h +=
       '<div class="card"><h2>Profilo e visura</h2><p class="muted">Identifica l’organizzazione e il referente per la gestione della compliance IA.</p><form id="profileform"><label>Ragione sociale<input name="name" placeholder="Es. Rossi Srl" required value="' +
       esc(current.name) +
-      '"></label><label>Partita IVA / codice fiscale<input name="tax" placeholder="Es. 12345678901" value="' +
-      esc(current.tax) +
-      '"></label><label>Settore<input name="sector" placeholder="Es. Commercio al dettaglio" value="' +
+      '"></label>' + (current.tax ? '<label>Identificativo precedente<input name="tax" value="'+esc(current.tax)+'"></label>' : "") + '<label>Settore<input name="sector" placeholder="Es. Commercio al dettaglio" value="' +
       esc(current.sector) +
       '"></label><label>Referente<input name="contact" placeholder="Es. Mario Rossi, responsabile IT" value="' +
       esc(current.contact) +
@@ -684,12 +682,12 @@ function renderExtra() {
       drop = $("visuraDrop"),
       status = $("visuraStatus");
     let pending = null,
-      removed = false, pendingLogo = undefined, logoSequence = 0;
+      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false;
     const logoNotice = $("orgLogoNotice");
     const logoPreview = $("orgLogoPreview");
     form.elements.logo.onchange = async event => {
       const file = event.target.files[0]; if(!file)return;
-      const sequence=++logoSequence;
+      const sequence=++logoSequence;logoReading=true;
       try {
         if(file.size>2*1024*1024 || !["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Seleziona un’immagine PNG, JPG o WEBP di massimo 2 MB.");
         const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
@@ -697,10 +695,11 @@ function renderExtra() {
         if(!validLogoData(value))throw new Error("Formato del logo non valido.");
         pendingLogo=value;logoPreview.innerHTML='<img alt="Anteprima logo" src="'+esc(value)+'">';$("orgLogoRemove").hidden=false;logoNotice.textContent="Logo pronto: salva il profilo per confermare.";
       }catch(error){if(sequence===logoSequence && form.isConnected)logoNotice.textContent=error.message||"Impossibile leggere il logo.";}
+      finally{if(sequence===logoSequence)logoReading=false;}
     };
     $("orgLogoRemove").onclick=()=>{
       if(managed && current.role==="viewer")return;
-      logoSequence++;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoNotice.textContent="Logo da rimuovere al salvataggio.";
+      logoSequence++;logoReading=false;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoNotice.textContent="Logo da rimuovere al salvataggio.";
     };
     async function choose(file) {
       if (!file) return;
@@ -749,6 +748,7 @@ function renderExtra() {
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (current !== target || (managed && current.role === "viewer")) return;
+      if (logoReading) {logoNotice.textContent="Attendi la lettura del logo prima di salvare.";return;}
       if (!form.elements.name.value.trim()) { alert("Inserisci una denominazione valida."); return; }
       let f = new FormData(form),
         backup = { ...target };
@@ -770,7 +770,7 @@ function renderExtra() {
         if(pendingLogo===null)delete target.logoData;
         else if(pendingLogo!==undefined)target.logoData=pendingLogo;
         for (let k of ["name", "tax", "sector", "contact", ...orgProfileFields.map(field=>field[0])])
-          target[k] = String(f.get(k) || "").trim();
+          if (f.has(k)) target[k] = String(f.get(k) || "").trim();
         persist();
         syncOrg();
         render();
@@ -1419,6 +1419,9 @@ function exportCSV(k) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function printOrganizationLogo() {
+  return validLogoData(current.logoData) ? '<img alt="Logo organizzazione" style="display:block;max-width:160px;max-height:70px;object-fit:contain;margin-bottom:12px" src="'+esc(current.logoData)+'">' : "";
+}
 function exportPDF(k, draft) {
   const g = docGroups[k],
     w = window.open("", "_blank");
@@ -1449,7 +1452,7 @@ function exportPDF(k, draft) {
   w.document.write(
     '<!doctype html><html lang="it"><meta charset="utf-8"><title>' +
       esc(g?.[0] || "Bozza policy IA") +
-      "</title><style>body{font:14px system-ui;padding:24px;color:#30264C}table{border-collapse:collapse;width:100%}td,th{border:1px solid #E5DDF5;padding:10px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}@page{margin:15mm}</style><h1>" +
+      "</title><style>body{font:14px system-ui;padding:24px;color:#30264C}table{border-collapse:collapse;width:100%}td,th{border:1px solid #E5DDF5;padding:10px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}@page{margin:15mm}</style>" + printOrganizationLogo() + "<h1>" +
       esc(g?.[0] || "Bozza policy interna IA") +
       "</h1><p>" +
       esc(current.name) +
@@ -1560,7 +1563,7 @@ function openPolicyPreview(printNow = false) {
           )
           .join("");
   w.document.write(
-    '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bozza di policy interna | AI ACT</title><style> *{box-sizing:border-box}body{margin:0;padding:12px 24px;font:15px system-ui;color:#30264C;background:#fff}main{max-width:1000px;margin:auto}button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:12px 16px;background:linear-gradient(115deg,#E4EFFF,#D9C9F8);color:#30264C}h1{font-size:30px;margin:10px 0 18px}h2{font-size:17px;margin:0 0 16px}p{line-height:1.6}header{border-bottom:1px solid #E4EFFF;padding:14px 0 24px}section{padding:28px 0;border-bottom:1px solid #E4EFFF;break-inside:avoid}.draft{margin:18px 0;font-weight:700}@media print{button{display:none}body{padding:0}@page{margin:15mm}}</style></head><body><main><button id="printPolicy">Stampa o salva come PDF</button><header><strong>AI ACT</strong><h1>Bozza di policy interna</h1><div>' +
+    '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bozza di policy interna | AI ACT</title><style> *{box-sizing:border-box}body{margin:0;padding:12px 24px;font:15px system-ui;color:#30264C;background:#fff}main{max-width:1000px;margin:auto}button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:12px 16px;background:linear-gradient(115deg,#E4EFFF,#D9C9F8);color:#30264C}h1{font-size:30px;margin:10px 0 18px}h2{font-size:17px;margin:0 0 16px}p{line-height:1.6}header{border-bottom:1px solid #E4EFFF;padding:14px 0 24px}section{padding:28px 0;border-bottom:1px solid #E4EFFF;break-inside:avoid}.draft{margin:18px 0;font-weight:700}@media print{button{display:none}body{padding:0}@page{margin:15mm}}</style></head><body><main><button id="printPolicy">Stampa o salva come PDF</button><header>' + printOrganizationLogo() + '<strong>AI ACT</strong><h1>Bozza di policy interna</h1><div>' +
       esc(current.name) +
       (current.kind ? " · " + esc(current.kind) : "") +
       " · " +
