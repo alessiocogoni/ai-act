@@ -882,6 +882,12 @@ const trainingOptions = [
       ],
 ];
 
+const consultationOptions = [
+  ["Da fare", "medium", "Intervista o survey da pianificare: definire destinatari, domande e modalità di raccolta."],
+  ["In corso", "progress-status", "Rilevazione avviata: interviste, risposte o analisi dei risultati ancora in corso."],
+  ["Completato", "low", "Rilevazione conclusa: risultati raccolti e verificati, con eventuali azioni da riportare nel piano."],
+];
+
 function attachStatusPicker(native, options, training = false) {
   const wrap = document.createElement("div");
   wrap.className = "risk-picker" + (training ? " training-status" : "");
@@ -948,6 +954,7 @@ edit = function(x) {
 function enhanceForms() {
   attachExamples($("extraform"), page);
   if (page === "training") attachStatusPicker($("extraform").elements.status, trainingOptions, true);
+  if (page === "consultations") attachStatusPicker($("consultForm").elements.status, consultationOptions, true);
   attachExamples($("profileform"), "profile");
 }
 attachExamples($("orgForm"), "neworg");
@@ -1287,7 +1294,7 @@ function consultationsHTML() {
       <label>Tipo<select name="type"><option value="interviews">Intervista</option><option value="survey">Survey</option></select></label>
       <label>Titolo<input name="name" required maxlength="150"></label>
       <label>Destinatari o esito<input name="note" required maxlength="500"></label>
-      <label>Stato<select name="status"><option>Da fare</option><option>In corso</option><option>Completato</option></select></label>
+      <label>Stato<select name="status" required><option value="">Seleziona stato</option><option>Da fare</option><option>In corso</option><option>Completato</option></select></label>
       <button>Salva rilevazione</button><button type="button" id="cancelConsult" class="secondary" hidden>Annulla</button>
     </div></form>
     <div class="scroll"><table><thead><tr><th>Tipo</th><th>Titolo</th><th>Destinatari o esito</th><th>Stato</th><th>Azioni</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -1308,7 +1315,7 @@ function bindConsultations() {
     if (managed && current.role === "viewer") return;
     const value = Object.fromEntries(new FormData(form));
     value.name = value.name.trim(); value.note = value.note.trim();
-    if (!value.name || !value.note) { alert("Completa titolo e destinatari o esito."); return; }
+    if (!value.name || !value.note || !consultationOptions.some(option => option[0] === value.status)) { alert("Completa titolo, destinatari o esito e seleziona uno stato."); return; }
     const rows = [...state.consultations];
     if (editingIndex === null) rows.push(value);
     else rows[editingIndex] = { ...rows[editingIndex], ...value };
@@ -1321,6 +1328,7 @@ function bindConsultations() {
         const record = state.consultations[editingIndex];
         for (const field of ["type", "name", "note", "status"])
           form.elements[field].value = record[field] ?? "";
+        form.elements.status.dispatchEvent(new Event("input", {bubbles:true}));
         $("cancelConsult").hidden = false;
         form.elements.name.focus();
       }),
