@@ -109,8 +109,8 @@ export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,can
     }
     if(view==="verify"&&verification){
       display("Verifica indirizzo email","Conferma il tuo indirizzo per attivare l’account.",
-        form(button("Conferma email"),status.accountEnabled)+(!status.accountEnabled?unavailable:""),"lock");
-      wire(async()=>{await api("verification/confirm","POST",{token:verification});verification="";open("login");message("Email verificata. Accedi con le tue credenziali. Se hai ricevuto un invito, riapri il collegamento originale.");});return;
+        form(passwordField.replace('autocomplete="new-password"','autocomplete="current-password"')+button("Conferma email"),status.accountEnabled)+(!status.accountEnabled?unavailable:""),"lock");
+      wire(async values=>{await api("verification/confirm","POST",{token:verification,password:values.password});verification="";open("login");message("Email verificata. Accedi con le tue credenziali. Se hai ricevuto un invito, riapri il collegamento originale.");});return;
     }
     if(view==="reset"&&reset){
       display("Imposta una nuova password","Scegli una nuova password. Le sessioni precedenti verranno invalidate.",
