@@ -284,3 +284,62 @@ main,#content{background:transparent!important}
 #assessment .screening-trigger{height:46px;min-height:46px;white-space:nowrap;overflow:hidden}
 #assessment .screening-current{flex:1;overflow:hidden}
 #assessment .screening-selected-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Tablet and phone: preserve the desktop design while giving forms full width. */
+#content,.card,.cards>*,.doc-grid>*,.settings-grid>*,.launch-grid>*,.source-grid>*{min-width:0}
+#content .scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#content .toolbar>label{min-width:0;max-width:100%}
+#content .toolbar>label>input,#content .toolbar>label>select{width:100%}
+#content form input:not([type="checkbox"]):not([type="radio"]),#content form select,#content form textarea{max-width:100%}
+@media (max-width:1024px){
+  #content{padding-inline:clamp(16px,3vw,30px)}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .cards>.card{padding:18px}
+  #content .toolbar{justify-content:flex-start;align-items:end}
+  #content .toolbar>label{flex:1 1 190px}
+  #content .toolbar>#filter{flex:1 1 180px}
+  #content .toolbar>button{flex:0 0 auto;min-height:44px}
+  #content input:not([type="checkbox"]):not([type="radio"]),#content select,#content textarea,#editor input,#editor select,#orgDialog input,#orgDialog select,#chat input{font-size:16px}
+  #content .risk-trigger,#editor .risk-trigger{min-height:44px}
+  .chat{display:flex;flex-direction:column;max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));right:max(16px,env(safe-area-inset-right,0px));width:min(380px,calc(100vw - 32px))}
+  .chat .messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .chat .chathead,.chat #chatForm,.chat #enableAI{flex:0 0 auto}
+  .chat .chathead{padding:12px 14px}
+  .chat #closechat{min-width:44px;min-height:44px;padding:8px}
+  .float{bottom:calc(16px + env(safe-area-inset-bottom,0px));right:max(16px,env(safe-area-inset-right,0px));min-height:44px}
+  .site-legal-footer{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  #editor,#orgDialog{max-height:calc(100dvh - 24px);max-width:calc(100vw - 24px);overflow:auto;overscroll-behavior:contain}
+}
+@media (max-width:900px){
+  body:not(.mobileopen) aside,aside{display:block;position:relative;inset:auto;width:100%;max-height:none;padding:16px clamp(16px,3vw,28px);overflow:visible;border-right:0;border-bottom:1px solid var(--line);backdrop-filter:none}
+  main{margin-left:0}
+  aside nav{margin-top:12px}
+  #orgPicker{max-width:420px}
+  #content .assessment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .doc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:621px) and (max-width:900px){
+  aside nav{display:grid;grid-template-columns:1fr 1.3fr 1.3fr;gap:8px;align-items:start}
+  aside nav>button[data-page]{margin:8px 0}
+  aside nav details{min-width:0}
+  aside nav details>summary{margin-top:0}
+}
+@media (max-width:620px){
+  #content{padding:16px 14px 18px}
+  #content .card{padding:16px}
+  .cards,.doc-grid,#content .assessment-grid{grid-template-columns:minmax(0,1fr)}
+  #content .cards>.card{padding:14px}
+  #content .toolbar>label,#content .toolbar>#filter{flex:1 1 100%;width:100%}
+  #content .toolbar>button{flex:1 1 auto}
+  #content .toolbar>label .risk-picker{width:100%;min-width:0}
+  #content #homechat{gap:8px;align-items:stretch}
+  #content #homechat button{padding-inline:12px}
+  #content .visura-panel{padding:14px}
+  #content .doc-actions button{min-height:44px}
+  #editor,#orgDialog{padding:18px}
+  #accountStatus{margin:8px 14px}
+}
+@media(max-height:500px) and (max-width:1024px){
+  .chat{bottom:12px;max-height:calc(100dvh - 24px);z-index:7}
+  .chat .messages{height:auto;min-height:60px}
+}
