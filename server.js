@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { sources } from "./risk.js";
+import { createAccountService } from "./account-service.js";
 
 const derive = promisify(scrypt);
 const port = Number(process.env.PORT || 8000);
@@ -47,6 +48,7 @@ const files = new Map(
     ["/legal.html", ["legal.html", "text/html; charset=utf-8"]],
     ["/favicon.svg", ["favicon.svg", "image/svg+xml"]],
     ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
+    ["/account-ui.js", ["account-ui.js", "text/javascript; charset=utf-8"]],
     ["/risk.js", ["risk.js", "text/javascript; charset=utf-8"]],
     ["/workspace.css", ["workspace.css", "text/css; charset=utf-8"]],
   ].map(([url, [file, type]]) => [
@@ -85,7 +87,7 @@ function limit(key, max, interval) {
   attempts.set(key, entry);
 }
 
-async function body(req, max = 5 * 1024 * 1024) {
+async function body(req, max = 8 * 1024 * 1024) {
   if (req.headers["content-type"]?.split(";")[0] !== "application/json")
     throw error(415, "Formato non supportato.");
   const buffers = [];
@@ -141,8 +143,16 @@ function normalizeWorkspace(value, id) {
     }
   }
   const payload = { id, name: value.name.trim(), data: value.data };
-  for (const key of ["kind", "tax", "sector", "contact"]) {
+  for (const key of ["kind", "tax", "sector", "contact", "displayName", "vat", "fiscalCode", "address", "postalCode", "city", "province", "country", "phone", "email", "pec"]) {
     if (typeof value[key] === "string") payload[key] = value[key].slice(0, 500);
+  }
+  if (value.logoData != null) {
+    const m = typeof value.logoData === "string" && value.logoData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!m || m[2].length > Math.ceil(2*1024*1024/3)*4) throw error(400,"Logo non valido o superiore a 2 MB.");
+    const bytes=Buffer.from(m[2],"base64");
+    const valid=m[1]==="png"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):m[1]==="jpeg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP";
+    if (!valid || bytes.length>2*1024*1024) throw error(400,"Logo PNG, JPG o WEBP non valido.");
+    payload.logoData=value.logoData;
   }
   let pdf = null;
   if (value.visuraData != null || value.visura) {
@@ -178,57 +188,7 @@ function transaction(action) {
   }
 }
 
-async function authenticate(req, res, registration) {
-  const { email: rawEmail, password, key } = await body(req, 4096);
-  const email =
-    typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
-  limit("ip:" + req.socket.remoteAddress, 30, 600_000);
-  limit("account:" + email.slice(0, 254), 8, 600_000);
-  if (
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-    email.length > 254 ||
-    typeof password !== "string" ||
-    password.length < 12 ||
-    password.length > 128
-  ) {
-    throw error(400, "Inserisci email e password da 12 a 128 caratteri.");
-  }
-  let user = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
-  if (registration) {
-    const required = process.env.REGISTRATION_KEY;
-    if (
-      !required ||
-      required.length < 24 ||
-      typeof key !== "string" ||
-      !secretEqual(required, key)
-    ) {
-      throw error(403, "Registrazione non abilitata o codice non valido.");
-    }
-    const salt = randomBytes(16).toString("hex");
-    const passwordHash = (await derive(password, salt, 64)).toString("hex");
-    user = { id: randomUUID() };
-    const result = db
-      .prepare("INSERT OR IGNORE INTO users VALUES (?, ?, ?, ?)")
-      .run(user.id, email, salt, passwordHash);
-    if (!result.changes) throw error(409, "Account già registrato.");
-  } else {
-    const digest = (
-      await derive(password, user?.salt || "00".repeat(16), 64)
-    ).toString("hex");
-    if (!user || !secretEqual(digest, user.password))
-      throw error(401, "Credenziali non valide.");
-  }
-  db.prepare("DELETE FROM sessions WHERE expires <= ?").run(Date.now());
-  const token = randomBytes(32).toString("hex");
-  const seconds = 8 * 3600;
-  db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(
-    hash(token),
-    user.id,
-    Date.now() + seconds * 1000,
-  );
-  res.setHeader("Set-Cookie", cookie(token, seconds));
-  json(res, { email, aiEnabled });
-}
+const accounts = createAccountService({db,origin,body,json,error,limit,transaction,cookie,normalizeWorkspace,aiEnabled});
 
 async function copilot(req, res, account) {
   if (!aiEnabled) throw error(503, "Copilota AI non configurato.");
@@ -284,7 +244,7 @@ const server = createServer(async (req, res) => {
   const method = req.method;
   try {
     if (url === "/api/status" && method === "GET")
-      return json(res, { available: true });
+      return json(res, accounts.status());
     const asset = files.get(url);
     if (asset && ["GET", "HEAD"].includes(method)) {
       res.writeHead(200, { "Content-Type": asset.type });
@@ -293,27 +253,21 @@ const server = createServer(async (req, res) => {
     if (!url?.startsWith("/api/")) throw error(404, "Pagina non trovata.");
     if (method !== "GET" && req.headers.origin !== origin.origin)
       throw error(403, "Origine della richiesta non valida.");
-    if (method === "POST" && ["/api/login", "/api/register"].includes(url))
-      return await authenticate(req, res, url.endsWith("register"));
+    if (method === "POST" && ["/api/login","/api/register","/api/verification/request","/api/verification/confirm","/api/password/request","/api/password/reset"].includes(url))
+      return await accounts.publicRoute(req,res,url);
 
     const token = /(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/.exec(
       req.headers.cookie || "",
     )?.[1];
-    const account =
-      token &&
-      db
-        .prepare(
-          "SELECT users.id, users.email FROM sessions JOIN users ON users.id = sessions.user_id WHERE token = ? AND expires > ?",
-        )
-        .get(hash(token), Date.now());
+    const account = accounts.authenticateToken(token);
     if (!account) throw error(401, "Accedi per continuare.");
     if (url === "/api/logout" && method === "POST") {
       db.prepare("DELETE FROM sessions WHERE token = ?").run(hash(token));
       res.setHeader("Set-Cookie", cookie("", 0));
       return json(res, {});
     }
-    if (url === "/api/me" && method === "GET")
-      return json(res, { email: account.email, aiEnabled });
+    if (url === "/api/me" || url.startsWith("/api/account/"))
+      return await accounts.accountRoute(req,res,url,account);
     if (url === "/api/orgs" && method === "GET") {
       const rows = db
         .prepare(
@@ -346,7 +300,7 @@ const server = createServer(async (req, res) => {
     }
 
     const match =
-      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document))?$/.exec(
+      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations))?$/.exec(
         url,
       );
     if (!match) throw error(404, "Funzione non trovata.");
@@ -356,6 +310,7 @@ const server = createServer(async (req, res) => {
     );
     const role = member.get(id, account.id)?.role;
     if (!role) throw error(404, "Organizzazione non trovata.");
+    if (section === "invitations") return await accounts.invitationsRoute(req,res,id,account);
     if (section === "copilot" && method === "POST")
       return await copilot(req, res, account);
     if (section === "document" && method === "GET") {
@@ -432,7 +387,7 @@ const server = createServer(async (req, res) => {
         const user =
           typeof email === "string" &&
           db
-            .prepare("SELECT id FROM users WHERE email = ?")
+            .prepare("SELECT users.id FROM users JOIN account_profiles ON user_id=users.id WHERE email = ? AND verified_at IS NOT NULL")
             .get(email.trim().toLowerCase());
         if (
           !user ||
