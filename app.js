@@ -1025,10 +1025,95 @@ edit = function(x) {
   if (page === "tasks") attachStatusPicker($("editForm").elements.status, taskOptions);
 };
 
+function attachConsultationTypePicker(native) {
+  const options = [
+    ["interviews", "Intervista", "Confronto diretto con una persona o un reparto per approfondire gli usi dell’IA.", '<path d="M21 11a8 8 0 0 1-8 8H8l-5 3V11a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M8 10h8m-8 4h5"/>'],
+    ["survey", "Survey", "Questionario per raccogliere informazioni e risposte da più persone in modo strutturato.", '<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 10 1.5 1.5L12 9m2 2h2m-8 4 1.5 1.5L12 14m2 2h2"/>']
+  ];
+  const svg = path => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+  const wrap = document.createElement("div");
+  wrap.className = "risk-picker training-status consultation-type-picker";
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "risk-trigger consultation-type-trigger";
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-controls", "consultationTypeOptions");
+  const menu = document.createElement("div");
+  menu.className = "risk-options consultation-type-options";
+  menu.id = "consultationTypeOptions";
+  menu.hidden = true;
+  function refresh() {
+    const selected = options.find(option => option[0] === native.value);
+    trigger.innerHTML = '<span class="consultation-type-current">'+(selected ? '<span class="consultation-type-mini">'+svg(selected[3])+'</span>'+selected[1] : 'Seleziona tipo')+'</span>'+svg('<path d="m6 9 6 6 6-6"/>');
+    trigger.setAttribute("aria-label", "Tipo: " + (selected ? selected[1] : "Seleziona tipo"));
+    if (selected) trigger.removeAttribute("aria-invalid");
+    menu.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.type === native.value)));
+  }
+  function toggle(open) {
+    menu.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+  }
+  for (const [value,title,description,path] of options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "risk-choice consultation-type-choice";
+    button.dataset.type = value;
+    const icon = document.createElement("span");
+    icon.className = "consultation-type-icon";
+    icon.innerHTML = svg(path);
+    const copy = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = title;
+    const detail = document.createElement("small");
+    detail.textContent = description;
+    copy.append(name,detail);
+    button.append(icon,copy);
+    button.onclick = () => {
+      if (managed && current.role === "viewer") return;
+      native.value = value;
+      native.dispatchEvent(new Event("input", {bubbles:true}));
+      toggle(false);
+      trigger.focus();
+    };
+    menu.append(button);
+  }
+  native.hidden = true;
+  native.required = false;
+  native.after(wrap);
+  wrap.append(trigger,menu);
+  // Separate guard: the shared status picker must keep its own validation.
+  native.form.addEventListener("submit", event => {
+    if (!options.some(option => option[0] === native.value)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      trigger.setAttribute("aria-invalid", "true");
+      toggle(true);
+      trigger.focus();
+    }
+  }, true);
+  trigger.onclick = () => toggle(menu.hidden);
+  wrap.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggle(false);
+      trigger.focus();
+    }
+  });
+  wrap.addEventListener("focusout", event => {
+    if (!wrap.contains(event.relatedTarget)) toggle(false);
+  });
+  native.addEventListener("input", refresh);
+  refresh();
+}
+
 function enhanceForms() {
   attachExamples($("extraform"), page);
   if (page === "training") attachStatusPicker($("extraform").elements.status, trainingOptions, true);
-  if (page === "consultations") attachStatusPicker($("consultForm").elements.status, consultationOptions, true);
+  if (page === "consultations") {
+    attachConsultationTypePicker($("consultForm").elements.type);
+    attachStatusPicker($("consultForm").elements.status, consultationOptions, true);
+  }
   attachExamples($("profileform"), "profile");
 }
 attachExamples($("orgForm"), "neworg");
@@ -1365,7 +1450,7 @@ function consultationsHTML() {
   return `<div class="card">
     <p class="muted">Raccogli attività e risultati delle interviste e delle survey. I questionari si distribuiscono fuori da questo registro.</p>
     <form id="consultForm"><div class="toolbar">
-      <label>Tipo<select name="type"><option value="interviews">Intervista</option><option value="survey">Survey</option></select></label>
+      <label>Tipo<select name="type" required><option value="">Seleziona tipo</option><option value="interviews">Intervista</option><option value="survey">Survey</option></select></label>
       <label>Titolo<input name="name" required maxlength="150"></label>
       <label>Destinatari o esito<input name="note" required maxlength="500"></label>
       <label>Stato<select name="status" required><option value="">Seleziona stato</option><option>Da fare</option><option>In corso</option><option>Completato</option></select></label>
@@ -1389,7 +1474,7 @@ function bindConsultations() {
     if (managed && current.role === "viewer") return;
     const value = Object.fromEntries(new FormData(form));
     value.name = value.name.trim(); value.note = value.note.trim();
-    if (!value.name || !value.note || !consultationOptions.some(option => option[0] === value.status)) { alert("Completa titolo, destinatari o esito e seleziona uno stato."); return; }
+    if (!["interviews","survey"].includes(value.type) || !value.name || !value.note || !consultationOptions.some(option => option[0] === value.status)) { alert("Seleziona tipo e stato e completa titolo e destinatari o esito."); return; }
     const rows = [...state.consultations];
     if (editingIndex === null) rows.push(value);
     else rows[editingIndex] = { ...rows[editingIndex], ...value };
@@ -1402,6 +1487,7 @@ function bindConsultations() {
         const record = state.consultations[editingIndex];
         for (const field of ["type", "name", "note", "status"])
           form.elements[field].value = record[field] ?? "";
+        form.elements.type.dispatchEvent(new Event("input", {bubbles:true}));
         form.elements.status.dispatchEvent(new Event("input", {bubbles:true}));
         $("cancelConsult").hidden = false;
         form.elements.name.focus();
