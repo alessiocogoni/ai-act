@@ -273,3 +273,14 @@ main,#content{background:transparent!important}
 #assessment .screening-mini.screening-review{color:#8A561D}
 #assessment .screening-mini.screening-info{color:#24518A}
 #assessment .assessment-grid>label{min-width:0}
+
+/* All guided selectors open above the content, never in the form layout. */
+.risk-picker{min-width:0}
+.risk-options.floating-select-menu,.org-picker-menu.floating-select-menu{position:fixed!important;margin:0!important;right:auto!important;bottom:auto!important;box-sizing:border-box;min-width:0;max-width:calc(100vw - 16px);min-height:0;overflow:auto;overscroll-behavior:contain;z-index:1000;align-content:start;scrollbar-width:thin;scrollbar-color:#D9C9F8 transparent}
+.risk-options.floating-select-menu{display:grid}
+.risk-options.floating-select-menu[hidden],.org-picker-menu.floating-select-menu[hidden]{display:none!important}
+.risk-options.floating-select-menu.floating-select-fallback,.org-picker-menu.floating-select-menu.floating-select-fallback{position:absolute!important}
+.floating-select-menu::backdrop{background:transparent;pointer-events:none}
+#assessment .screening-trigger{height:46px;min-height:46px;white-space:nowrap;overflow:hidden}
+#assessment .screening-current{flex:1;overflow:hidden}
+#assessment .screening-selected-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
