@@ -13,6 +13,111 @@ const $ = (id) => document.getElementById(id),
           "'": "&#39;",
         })[c],
     );
+/* Floating selectors: overlay the page instead of resizing forms. */
+let floatingMenu = null;
+function closeFloatingMenu() {
+  const active = floatingMenu;
+  if (!active) return;
+  floatingMenu = null;
+  const {menu,trigger} = active;
+  if (active.topLayer) {
+    try { menu.hidePopover(); } catch {}
+  }
+  menu.hidden = true;
+  trigger.setAttribute("aria-expanded", "false");
+}
+function positionFloatingMenu() {
+  const active = floatingMenu;
+  if (!active) return;
+  const {menu,trigger} = active;
+  if (!trigger.isConnected || !menu.isConnected || !trigger.getClientRects().length) {
+    closeFloatingMenu();
+    return;
+  }
+  const rect = trigger.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const vx = viewport?.offsetLeft || 0, vy = viewport?.offsetTop || 0;
+  const vw = viewport?.width || document.documentElement.clientWidth;
+  const vh = viewport?.height || document.documentElement.clientHeight;
+  const edge = 8, gap = 6;
+  if (rect.bottom <= vy || rect.top >= vy+vh || rect.right <= vx || rect.left >= vx+vw) {
+    closeFloatingMenu();
+    return;
+  }
+  const organization = menu.classList.contains("org-picker-menu");
+  const width = Math.max(0, Math.min(Math.max(rect.width, organization ? rect.width : 300), vw-2*edge));
+  const left = Math.max(vx+edge, Math.min(rect.left, vx+vw-edge-width));
+  menu.style.width = width+"px";
+  const natural = menu.scrollHeight+2;
+  const below = Math.max(0,vy+vh-edge-rect.bottom-gap);
+  const above = Math.max(0,rect.top-vy-edge-gap);
+  const openUp = below < Math.min(natural,420) && above > below;
+  const height = Math.min(natural,420,openUp ? above : below);
+  menu.style.maxHeight = height+"px";
+  const top = openUp ? rect.top-gap-height : rect.bottom+gap;
+  // Top-layer popovers escape scrolling ancestors, including modal dialogs.
+  // Older browsers use an out-of-flow absolute menu anchored to the picker.
+  if (active.topLayer) {
+    menu.style.left = left+"px";
+    menu.style.top = top+"px";
+  } else {
+    const parent = menu.offsetParent;
+    const origin = parent?.getBoundingClientRect() || {left:0,top:0};
+    menu.style.left = (left-origin.left-(parent?.clientLeft||0)+(parent?.scrollLeft||0))+"px";
+    menu.style.top = (top-origin.top-(parent?.clientTop||0)+(parent?.scrollTop||0))+"px";
+  }
+}
+function toggleFloatingMenu(menu, trigger, open) {
+  if (!open) {
+    if (floatingMenu?.menu === menu) closeFloatingMenu();
+    else {
+      menu.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+    }
+    return;
+  }
+  if (floatingMenu?.menu === menu) return;
+  closeFloatingMenu();
+  menu.classList.add("floating-select-menu");
+  menu.classList.remove("floating-select-fallback");
+  menu.hidden = false;
+  let topLayer = false;
+  if (typeof menu.showPopover === "function") {
+    try {
+      menu.setAttribute("popover", "manual");
+      menu.showPopover();
+      topLayer = true;
+    } catch { menu.removeAttribute("popover"); }
+  }
+  if (!topLayer) menu.classList.add("floating-select-fallback");
+  floatingMenu = {menu,trigger,topLayer};
+  trigger.setAttribute("aria-expanded", "true");
+  positionFloatingMenu();
+}
+document.addEventListener("pointerdown", event => {
+  if (floatingMenu && !floatingMenu.menu.contains(event.target) && !floatingMenu.trigger.contains(event.target)) closeFloatingMenu();
+}, true);
+document.addEventListener("focusin", event => {
+  if (floatingMenu && !floatingMenu.menu.contains(event.target) && !floatingMenu.trigger.contains(event.target)) closeFloatingMenu();
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !floatingMenu) return;
+  const trigger = floatingMenu.trigger;
+  event.preventDefault();
+  event.stopPropagation();
+  closeFloatingMenu();
+  trigger.focus();
+}, true);
+document.addEventListener("scroll", event => {
+  if (floatingMenu && !(event.target?.nodeType && floatingMenu.menu.contains(event.target))) positionFloatingMenu();
+}, true);
+window.addEventListener("resize", positionFloatingMenu);
+window.visualViewport?.addEventListener("resize", positionFloatingMenu);
+window.visualViewport?.addEventListener("scroll", positionFloatingMenu);
+document.addEventListener("close", event => {
+  if (floatingMenu && event.target.contains?.(floatingMenu.menu)) closeFloatingMenu();
+}, true);
+
 let state;
 let guideContext = { org: "", topic: "" };
 let guideBusy = false;
@@ -391,14 +496,15 @@ function renderOrgPicker() {
   }
   function closePicker() {
     const menu = picker.querySelector(".org-picker-menu");
-    if (menu) menu.hidden = true;
-    picker.querySelector(".org-picker-trigger")?.setAttribute("aria-expanded", "false");
+    const trigger = picker.querySelector(".org-picker-trigger");
+    if (menu && trigger) toggleFloatingMenu(menu, trigger, false);
   }
   const initials = name => String(name || "Organizzazione").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase();
+  if (floatingMenu && picker.contains(floatingMenu.menu)) closeFloatingMenu();
   picker.innerHTML = '<button type="button" class="org-picker-trigger" aria-expanded="false" aria-controls="orgPickerMenu"><span class="org-avatar">'+esc(current.id ? initials(current.name) : "＋")+'</span><span class="org-picker-copy"><small>'+(current.id ? 'ATTIVA' : 'SCEGLI PER INIZIARE')+'</small><strong>'+esc(current.name || "Seleziona organizzazione")+'</strong></span></button><div class="org-picker-menu" id="orgPickerMenu" hidden><div class="org-menu-title">Le tue organizzazioni</div><div class="org-menu-items">'+orgs.map(o=>'<button type="button" class="org-option'+(o.id===current.id?' selected':'')+'" data-org="'+esc(o.id)+'" '+(o.id===current.id?'aria-current="true"':'')+'><span class="org-avatar">'+esc(initials(o.name))+'</span><span class="org-option-name">'+esc(o.name)+'</span>'+(o.id===current.id?'<span class="org-check" aria-hidden="true">✓</span>':'')+'</button>').join("")+'</div>'+(!managed?'<button type="button" class="org-add" data-org="new"><span aria-hidden="true">＋</span> Nuova organizzazione</button>':'')+'</div>';
   const trigger = picker.querySelector(".org-picker-trigger");
   const menu = picker.querySelector(".org-picker-menu");
-  trigger.onclick = () => { menu.hidden = !menu.hidden; trigger.setAttribute("aria-expanded", String(!menu.hidden)); };
+  trigger.onclick = () => toggleFloatingMenu(menu, trigger, menu.hidden);
   picker.querySelectorAll("[data-org]").forEach(button => button.onclick = () => {
     closePicker();
     select.value = button.dataset.org;
@@ -737,8 +843,7 @@ function attachProfileExamples(form) {
   notice.setAttribute("role", "status");
   notice.hidden = true;
   function toggle(open) {
-    menu.hidden = !open;
-    trigger.setAttribute("aria-expanded", String(open));
+    toggleFloatingMenu(menu, trigger, open);
   }
   exampleSets.profile.forEach(row => {
     const button = document.createElement("button");
@@ -860,8 +965,7 @@ edit = function (x) {
       trigger.className = "risk-trigger " + (classes[native.value] || "");
     }
     function toggle(open) {
-      menu.hidden = !open;
-      trigger.setAttribute("aria-expanded", String(open));
+      toggleFloatingMenu(menu, trigger, open);
     }
     Object.entries(descriptions).forEach(([value, desc]) => {
       const btn = document.createElement("button");
@@ -910,8 +1014,7 @@ function formStatusGuard(native, trigger, menu) {
       e.preventDefault();
       e.stopImmediatePropagation();
       trigger.setAttribute("aria-invalid", "true");
-      menu.hidden = false;
-      trigger.setAttribute("aria-expanded", "true");
+      toggleFloatingMenu(menu, trigger, true);
       trigger.focus();
     }
   };
@@ -978,8 +1081,7 @@ function attachStatusPicker(native, options, training = false) {
       "risk-trigger " + (options.find((o) => o[0] === native.value)?.[1] || "");
   }
   function toggle(open) {
-    menu.hidden = !open;
-    trigger.setAttribute("aria-expanded", String(open));
+    toggleFloatingMenu(menu, trigger, open);
   }
   for (const [value, cls, desc] of options) {
     const btn = document.createElement("button");
@@ -1050,8 +1152,7 @@ function attachConsultationTypePicker(native) {
     menu.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.type === native.value)));
   }
   function toggle(open) {
-    menu.hidden = !open;
-    trigger.setAttribute("aria-expanded", String(open));
+    toggleFloatingMenu(menu, trigger, open);
   }
   for (const [value,title,description,path] of options) {
     const button = document.createElement("button");
@@ -1145,12 +1246,11 @@ function attachScreeningPicker(native, options, label, placeholder) {
   trigger.setAttribute("aria-expanded", "false");
   trigger.setAttribute("aria-controls", menu.id);
   function toggle(open) {
-    menu.hidden = !open;
-    trigger.setAttribute("aria-expanded", String(open));
+    toggleFloatingMenu(menu, trigger, open);
   }
   function refresh() {
     const selected = options.find(row => row[0] === native.value);
-    trigger.innerHTML = '<span class="screening-current">'+(selected ? '<span class="screening-mini '+selected[4]+'">'+svg(screeningIcons[selected[3]])+'</span>'+selected[1] : placeholder)+'</span>'+svg('<path d="m6 9 6 6 6-6"/>');
+    trigger.innerHTML = '<span class="screening-current">'+(selected ? '<span class="screening-mini '+selected[4]+'">'+svg(screeningIcons[selected[3]])+'</span><span class="screening-selected-label">'+selected[1]+'</span>' : '<span class="screening-selected-label">'+placeholder+'</span>')+'</span>'+svg('<path d="m6 9 6 6 6-6"/>');
     trigger.setAttribute("aria-label", label + ": " + (selected ? selected[1] : placeholder));
     if (selected) trigger.removeAttribute("aria-invalid");
     menu.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.value === native.value)));
@@ -2075,6 +2175,7 @@ async function runForm(form, action) {
 }
 
 function render() {
+  closeFloatingMenu();
   if (!current.id && page !== "settings") {
     const section = titles[page] || "Dashboard";
     if (page === "dashboard") {
