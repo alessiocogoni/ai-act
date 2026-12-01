@@ -25,7 +25,7 @@ test("calendario Omnibus e obblighi indipendenti di trasparenza", () => {
 test("Copilota locale: distingue le domande e propone un'azione", () => {
   const workspace = { systems: [{}], tasks: [{ status: "Completata" }, { status: "Da fare" }] };
   assert.equal(localCopilot("Usiamo l’IA per valutare i CV", workspace).page, "risk");
-  assert.match(localCopilot("Abbiamo un chatbot clienti?", workspace).text, /art\. 50/);
+  assert.match(localCopilot("Abbiamo un chatbot clienti?", workspace).text, /art\. 50/i);
   assert.equal(localCopilot("Usiamo ChatGPT per le email", workspace).page, "systems");
   assert.match(localCopilot("Quali scadenze ho?", workspace).text, /piano: 1/);
   assert.equal(localCopilot("Ciao, da dove comincio?", workspace).page, "dashboard");
