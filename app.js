@@ -86,20 +86,36 @@ function table(type) {
 function dashboardPriorities() {
   const p = workspacePriorities(state);
   const format = value => value.split("-").reverse().join("/");
+  const icon = path => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+  const icons = {
+    screening: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/><path d="m8 15 2.5 2.5L16 12"/>',
+    overdue: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    upcoming: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5h6m-3-3v6"/>',
+    reviews: '<path d="M20 11a8 8 0 1 0-2.3 6.7L21 14M21 19v-5h-5"/><path d="M12 7v5l-3 2"/>',
+    warning: '<path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>'
+  };
+  const total = p.prohibited.length+p.screenings.length+p.overdue.length+p.upcoming.length+p.reviews.length;
   const list = (items, renderItem) => items.length
-    ? '<ul>'+items.slice(0,5).map(renderItem).join("")+'</ul>'
+    ? '<ul class="priority-list">'+items.slice(0,5).map(renderItem).join("")+'</ul>'+
+      (items.length>5 ? '<p class="priority-more">Altri '+(items.length-5)+' elementi nella sezione dedicata.</p>' : "")
     : "";
-  const taskItem = item => '<li>'+esc(item.name)+' · '+esc(format(item.date))+'</li>';
-  const systemItem = item => '<li>'+esc(item.name)+' <button type="button" class="secondary" data-assess="'+esc(item.id)+'">Apri screening</button></li>';
-  const reviewItem = item => '<li>'+esc(item.name)+' · '+esc(format(item.date))+' <button type="button" class="secondary" data-assess="'+esc(item.id)+'">Apri riesame</button></li>';
-  return '<div class="card"><h2>Priorità operative</h2><p class="muted">Promemoria basati sui dati registrati e sulle scadenze interne, non un attestato di conformità.</p>'+
-    (p.prohibited.length ? '<h3>Possibili pratiche vietate: '+p.prohibited.length+'</h3><p>Verifica subito le condizioni del divieto e le eventuali eccezioni.</p>'+list(p.prohibited,systemItem) : "")+
-    '<h3>Screening da effettuare: '+p.screenings.length+'</h3>'+list(p.screenings,systemItem)+
-    '<h3>Attività scadute: '+p.overdue.length+'</h3>'+list(p.overdue,taskItem)+
-    '<h3>Attività in scadenza nei prossimi 30 giorni: '+p.upcoming.length+'</h3>'+list(p.upcoming,taskItem)+
-    '<h3>Riesami scaduti o entro 30 giorni: '+p.reviews.length+'</h3>'+list(p.reviews,reviewItem)+
-    (p.prohibited.length+p.screenings.length+p.overdue.length+p.upcoming.length+p.reviews.length===0 ? '<p class="muted">Nessuna priorità rilevata nei dati disponibili. Continua a verificare il registro e gli obblighi applicabili.</p>' : "")+
-    '<div class="toolbar"><button data-go="systems">Apri registro</button> <button class="secondary" data-go="tasks">Gestisci attività</button></div></div>';
+  const taskItem = item => '<li><span class="priority-item-name">'+esc(item.name)+'</span><span class="priority-item-date">'+esc(format(item.date))+'</span></li>';
+  const systemItem = item => '<li><span class="priority-item-name">'+esc(item.name)+'</span><button type="button" class="secondary priority-item-action" data-assess="'+esc(item.id)+'">Apri screening</button></li>';
+  const reviewItem = item => '<li><span class="priority-item-name">'+esc(item.name)+'<small>'+esc(format(item.date))+'</small></span><button type="button" class="secondary priority-item-action" data-assess="'+esc(item.id)+'">Apri riesame</button></li>';
+  const tile = (key, title, description, items, renderItem) =>
+    '<div class="priority-tile'+(items.length?' priority-active priority-'+key:'')+'"><div class="priority-tile-top"><span class="priority-icon">'+icon(icons[key])+'</span><span class="priority-count">'+items.length+'</span></div><h3>'+title+'</h3><p class="priority-caption">'+description+'</p>'+list(items,renderItem)+'</div>';
+  return '<div class="card priority-overview"><div class="priority-heading"><div><h2>Priorità operative</h2><p class="muted">Monitora le verifiche e le scadenze della tua organizzazione.</p></div></div>'+
+    (p.prohibited.length ? '<div class="priority-alert"><span class="priority-icon">'+icon(icons.warning)+'</span><div><h3>Possibili pratiche vietate <span class="priority-alert-count">'+p.prohibited.length+'</span></h3><p>Verifica subito le condizioni del divieto e le eventuali eccezioni.</p>'+list(p.prohibited,systemItem)+'</div></div>' : "")+
+    '<div class="priority-grid">'+
+      tile("screening","Screening da effettuare","Sistemi senza valutazione",p.screenings,systemItem)+
+      tile("overdue","Attività scadute","Scadenze da recuperare",p.overdue,taskItem)+
+      tile("upcoming","Attività in scadenza","Nei prossimi 30 giorni",p.upcoming,taskItem)+
+      tile("reviews","Riesami","Scaduti o entro 30 giorni",p.reviews,reviewItem)+
+    '</div><div class="priority-footer"><div class="priority-summary">'+
+      (total===0?'<span class="priority-summary-icon">'+icon(icons.check)+'</span><div><strong>Nessuna priorità rilevata</strong><small>In base ai dati registrati. Non attesta la conformità.</small></div>':'<div><strong>Priorità da verificare</strong><small>Promemoria operativi, non attestazioni di conformità.</small></div>')+
+    '</div><div class="priority-actions"><button type="button" class="secondary" data-go="systems">Apri registro '+icon(icons.arrow)+'</button><button type="button" data-go="tasks">Gestisci attività '+icon(icons.arrow)+'</button></div></div></div>';
 }
 
 function renderCore() {
