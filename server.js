@@ -280,6 +280,7 @@ const server = createServer(async (req, res) => {
           id: row.id,
           role: row.role,
           name: JSON.parse(row.payload).name,
+          displayName: JSON.parse(row.payload).displayName,
         })),
       );
     }
