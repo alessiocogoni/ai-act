@@ -404,6 +404,8 @@ const server = createServer(async (req, res) => {
             .get(id, account.id)
         )
           throw error(403, "Permessi insufficienti.");
+        const existingRole = member.get(id,user.id)?.role;
+        if (!existingRole || existingRole === "owner") throw error(400,"Modifica soltanto i permessi di un membro già presente. Per nuovi utenti usa gli inviti.");
         if (nextRole === "remove")
           db.prepare(
             "DELETE FROM memberships WHERE org_id = ? AND user_id = ? AND role != 'owner'",
