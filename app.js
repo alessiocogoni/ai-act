@@ -1107,12 +1107,120 @@ function attachConsultationTypePicker(native) {
   refresh();
 }
 
+const screeningIcons = {
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4m.1 3h.01"/>',
+  provider: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 10-2 2 2 2m8-4 2 2-2 2m-3-7-2 10"/>',
+  deployer: '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18m-11 0v2h4v-2"/>',
+  prohibited: '<path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01"/>',
+  annex1: '<path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m8 12 3 3 5-6"/>',
+  annex3: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2h6v2M8 10h8m-8 4h8m-8 4h5"/>',
+  transparency: '<path d="M21 11a8 8 0 0 1-8 8H8l-5 3V11a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M8 10h8m-8 4h5"/>'
+};
+const screeningChoices = {
+  role: [
+    ["unknown","Da chiarire","Non hai ancora informazioni sufficienti per individuare il ruolo.","help",""],
+    ["provider","Fornitore","Sviluppa o fa sviluppare un sistema e lo immette sul mercato o in servizio con il proprio nome, nei casi previsti.","provider",""],
+    ["deployer","Utilizzatore (deployer)","Usa un sistema di IA sotto la propria autorità per finalità professionali.","deployer",""]
+  ],
+  scenario: [
+    ["prohibited","Possibile pratica vietata","Verifica le condizioni e le eventuali eccezioni dell’articolo 5.","prohibited","screening-critical"],
+    ["annex1","Prodotto regolamentato o componente di sicurezza","Valuta le condizioni dell’articolo 6, paragrafo 1, e dell’allegato I.","annex1","screening-review"],
+    ["annex3","Finalità dell’allegato III","Ad esempio selezione del personale: verifica finalità ed eventuali eccezioni applicabili.","annex3","screening-review"],
+    ["transparency","Chatbot, deepfake o altri contenuti sintetici","Verifica i possibili obblighi di trasparenza dell’articolo 50.","transparency","screening-info"],
+    ["other","Altro o informazioni insufficienti","Raccogli ulteriori informazioni su finalità, contesto e persone interessate.","help",""]
+  ]
+};
+
+function attachScreeningPicker(native, options, label, placeholder) {
+  const svg = path => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+  const wrap = document.createElement("div");
+  wrap.className = "risk-picker screening-picker";
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "risk-trigger screening-trigger";
+  const menu = document.createElement("div");
+  menu.className = "risk-options screening-options";
+  menu.id = "screeningOptions-" + native.name;
+  menu.hidden = true;
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-controls", menu.id);
+  function toggle(open) {
+    menu.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+  }
+  function refresh() {
+    const selected = options.find(row => row[0] === native.value);
+    trigger.innerHTML = '<span class="screening-current">'+(selected ? '<span class="screening-mini '+selected[4]+'">'+svg(screeningIcons[selected[3]])+'</span>'+selected[1] : placeholder)+'</span>'+svg('<path d="m6 9 6 6 6-6"/>');
+    trigger.setAttribute("aria-label", label + ": " + (selected ? selected[1] : placeholder));
+    if (selected) trigger.removeAttribute("aria-invalid");
+    menu.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.value === native.value)));
+  }
+  for (const [value,title,description,iconName,tone] of options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "risk-choice screening-choice";
+    button.dataset.value = value;
+    const icon = document.createElement("span");
+    icon.className = "screening-icon " + tone;
+    icon.innerHTML = svg(screeningIcons[iconName]);
+    const copy = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = title;
+    const detail = document.createElement("small");
+    detail.textContent = description;
+    copy.append(name,detail);
+    button.append(icon,copy);
+    button.onclick = () => {
+      if (native.value !== value) {
+        native.value = value;
+        native.dispatchEvent(new Event("input", {bubbles:true}));
+        native.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+      toggle(false);
+      trigger.focus();
+    };
+    menu.append(button);
+  }
+  native.hidden = true;
+  native.required = false;
+  native.after(wrap);
+  wrap.append(trigger,menu);
+  native.form.addEventListener("submit", event => {
+    if (!options.some(option => option[0] === native.value)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      trigger.setAttribute("aria-invalid", "true");
+      toggle(true);
+      trigger.focus();
+    }
+  }, true);
+  trigger.onclick = () => toggle(menu.hidden);
+  wrap.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggle(false);
+      trigger.focus();
+    }
+  });
+  wrap.addEventListener("focusout", event => {
+    if (!wrap.contains(event.relatedTarget)) toggle(false);
+  });
+  native.addEventListener("input", refresh);
+  refresh();
+}
+
 function enhanceForms() {
   attachExamples($("extraform"), page);
   if (page === "training") attachStatusPicker($("extraform").elements.status, trainingOptions, true);
   if (page === "consultations") {
     attachConsultationTypePicker($("consultForm").elements.type);
     attachStatusPicker($("consultForm").elements.status, consultationOptions, true);
+  }
+  if (page === "risk") {
+    const form = $("assessment");
+    attachScreeningPicker(form.elements.role, screeningChoices.role, "Ruolo", "Seleziona ruolo");
+    attachScreeningPicker(form.elements.scenario, screeningChoices.scenario, "Contesto principale", "Seleziona contesto");
   }
   attachExamples($("profileform"), "profile");
 }
@@ -1520,9 +1628,9 @@ function renderAssessment() {
         ${state.systems.map(item => `<option value="${esc(item.id)}"${item === record ? " selected" : ""}>${esc(item.name)}</option>`).join("")}
       </select></label>
       <div class="assessment-grid">
-        <label>Ruolo<select name="role"><option value="unknown">Da chiarire</option><option value="provider"${selected("role", "provider")}>Fornitore</option><option value="deployer"${selected("role", "deployer")}>Utilizzatore (deployer)</option></select></label>
+        <label>Ruolo<select name="role" required><option value="">Seleziona ruolo</option><option value="unknown"${selected("role", "unknown")}>Da chiarire</option><option value="provider"${selected("role", "provider")}>Fornitore</option><option value="deployer"${selected("role", "deployer")}>Utilizzatore (deployer)</option></select></label>
         <label>Contesto principale<select name="scenario" required>
-          <option value="">Seleziona</option>
+          <option value="">Seleziona contesto</option>
           <option value="prohibited"${selected("scenario", "prohibited")}>Possibile pratica vietata</option>
           <option value="annex1"${selected("scenario", "annex1")}>Prodotto regolamentato o componente di sicurezza</option>
           <option value="annex3"${selected("scenario", "annex3")}>Finalità dell’allegato III, es. selezione del personale</option>
