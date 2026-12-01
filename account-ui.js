@@ -3,7 +3,7 @@ export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,can
   const $=id=>document.getElementById(id);
   const dialog=$("accountDialog"), body=$("accountDialogBody"), heading=$("accountDialogTitle"), bar=$("accountToolbar");
   let status={accountEnabled:false,registrationEnabled:false,termsVersion:"2026-12-01-pilot",privacyVersion:"2026-12-01-pilot"};
-  let invite="", verification="", reset="";
+  let invite="", verification="", reset="", activeView="";
   const fragment=new URLSearchParams(location.hash.slice(1));
   for (const key of ["invite","verify","reset"]) {
     const value=fragment.get(key);
@@ -75,6 +75,7 @@ export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,can
     trigger.onclick=()=>toggleMenu(menu,trigger,menu.hidden);
   }
   function open(view){
+    activeView=view;
     if(view==="logout"){logout();return;}
     if(view==="organization"||view==="team"||view==="backup"){
       if(dialog.open)dialog.close();closeMenu();
@@ -146,6 +147,6 @@ export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,can
   });
   $("accountDialogClose").onclick=()=>dialog.close();
   dialog.addEventListener("click",event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
-  dialog.addEventListener("close",()=>{body.replaceChildren();});
-  return {renderBar,open,setStatus(value){status={...status,...value};renderBar();},handleLink(){if(verification)open("verify");else if(reset)open("reset");else if(invite)open(isManaged()?"invite":"login");}};
+  dialog.addEventListener("close",()=>{if(!dialog.open){body.replaceChildren();activeView="";}});
+  return {renderBar,open,setStatus(value){const wasEnabled=status.accountEnabled;status={...status,...value};renderBar();if(dialog.open&&!wasEnabled&&status.accountEnabled&&["login","register","recover","resend"].includes(activeView))open(activeView);},handleLink(){if(verification)open("verify");else if(reset)open("reset");else if(invite)open(isManaged()?"invite":"login");}};
 }
