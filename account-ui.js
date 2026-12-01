@@ -1,5 +1,5 @@
 /* Account interface. No credentials or sessions are stored in browser storage. */
-export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,canLeave,onLogin,onProfile,onInvite,go,toggleMenu,closeMenu,openBackup}) {
+export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,canLeave,onLogin,onProfile,onInvite,onSessionEnd,go,toggleMenu,closeMenu,openBackup}) {
   const $=id=>document.getElementById(id);
   const dialog=$("accountDialog"), body=$("accountDialogBody"), heading=$("accountDialogTitle"), bar=$("accountToolbar");
   let status={accountEnabled:false,registrationEnabled:false,termsVersion:"2026-12-01-pilot",privacyVersion:"2026-12-01-pilot"};
@@ -59,7 +59,7 @@ export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,can
   }
   async function logout(){
     if(!canLeave())return;
-    try{await api("logout","POST");location.reload();}catch(error){display("Accesso","",'<p class="account-info">'+esc(error.message)+'</p>');}
+    try{await api("logout","POST");onSessionEnd();location.reload();}catch(error){display("Accesso","",'<p class="account-info">'+esc(error.message)+'</p>');}
   }
   function renderBar(){
     closeMenu();
@@ -100,7 +100,7 @@ export function createAccountUI({api,esc,getCurrent,getCredentials,isManaged,can
     if(view==="security"&&isManaged()){
       display("Sicurezza account","La modifica della password terminerà tutte le sessioni attive.",
         form('<label>Password attuale<input name="currentPassword" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>'+passwordField+'<label>Conferma nuova password<input name="confirm" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>'+button("Cambia password"),true),"lock");
-      wire(async values=>{if(values.password!==values.confirm)throw new Error("Le password non coincidono.");if(!canLeave())return;await api("account/password","PUT",{currentPassword:values.currentPassword,password:values.password});location.reload();});return;
+      wire(async values=>{if(values.password!==values.confirm)throw new Error("Le password non coincidono.");if(!canLeave())return;await api("account/password","PUT",{currentPassword:values.currentPassword,password:values.password});onSessionEnd();location.reload();});return;
     }
     if(view==="invite"&&isManaged()&&invite){
       display("Invito a un’organizzazione","L’invito è associato al tuo indirizzo email verificato.",
