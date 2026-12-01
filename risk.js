@@ -65,6 +65,7 @@ export function localCopilot(question, workspace = {}, previousTopic = "") {
   const literacy = ["Commissione – FAQ alfabetizzazione","https://digital-strategy.ec.europa.eu/en/faqs/ai-literacy-questions-answers"];
   const trans = ["FAQ Commissione – art. 50", sources.transparency];
   const items = Array.isArray(workspace.systems) ? workspace.systems : [];
+  const openCount = (Array.isArray(workspace.tasks) ? workspace.tasks : []).filter(task => task && task.status !== "Completata").length;
   const p = workspacePriorities(workspace);
   const topics = [
     ["definition", /cos.e.{0,12}un sistema.{0,10}(ia|ai)|definizione.{0,20}(sistema|ia)|software tradizionale|automazione.{0,20}(ia|ai)|come (capisco|distinguo).{0,30}(ia|ai)/, "risk", "Apri Screening AI Act", "Art. 3, punto 1. La qualificazione non dipende dal nome commerciale: verifica se il sistema basato su macchina inferisce dagli input come generare risultati, ad esempio previsioni, contenuti, raccomandazioni o decisioni. Una semplice automazione a regole definite dalle persone non è automaticamente IA. Documenta funzionamento e finalità.", [["AI Act – testo consolidato","https://eur-lex.europa.eu/eli/reg/2024/1689"],["Orientamenti sulla definizione di sistema IA","https://digital-strategy.ec.europa.eu/it/library/commission-publishes-guidelines-ai-system-definition-facilitate-first-ai-acts-rules-application"]], []],
@@ -115,7 +116,7 @@ export function localCopilot(question, workspace = {}, previousTopic = "") {
     ["roles", /\bprovider\b|\bdeployer\b|fornitor|utilizzator|\bruolo\b/, "risk", "Apri Screening AI Act", "Chi usa un sistema IA sotto la propria autorità per scopi professionali è normalmente deployer. Chi sviluppa o fa sviluppare un sistema e lo immette sul mercato o lo mette in servizio con il proprio nome può essere fornitore. Modifiche sostanziali o cambi di finalità possono cambiare il ruolo (art. 25).", [law], ["Quali sono gli obblighi del deployer?"]],
     ["deadlines", /quando.{0,25}(entra|applica|obblig)|entrata in vigore|date.{0,15}(ai act|normativ)|scadenz.{0,15}(ai act|normativ)|calendario normativ|omnibus/, "risk", "Apri Screening AI Act", "Il calendario generale, aggiornato al 27 novembre 2026, comprende: divieti e alfabetizzazione dal 2 febbraio 2025; disposizioni GPAI dal 2 agosto 2025; trasparenza art. 50 dal 2 agosto 2026; alto rischio Allegato III dal 2 dicembre 2027 e prodotti Allegato I dal 2 agosto 2028. Verifica eccezioni, regimi transitori e testo vigente per il caso concreto.", [["Calendario ufficiale UE",sources.timeline],["Modifica del regolamento",sources.amendment],law], ["Quali obblighi di trasparenza?"]],
     ["sanctions", /sanzion|mult[ae]|penalit/, "risk", "Apri Screening AI Act", "Le sanzioni dipendono da violazione, soggetto e circostanze. Verifica artt. 99–101, disposizioni nazionali, competenza dell'autorità e regole applicabili a PMI e altre imprese. La compilazione del registro non evita automaticamente le sanzioni.", [law,["Commissione – vigilanza","https://digital-strategy.ec.europa.eu/en/policies/enforcement-ai-act"]], ["Quali pratiche sono vietate?"]],
-    ["tasks", /scadenz|attivit|piano d.azione|intervent|priorit/, "tasks", "Apri Piano d’azione", "Dai dati registrati risultano "+p.overdue.length+" attività scadute e "+p.upcoming.length+" in scadenza entro 30 giorni. Restano "+p.screenings.length+" sistemi senza screening registrato. Verifica prima eventuali divieti, assegna responsabili e definisci scadenze interne.", [], ["Quali sono le scadenze normative?"]],
+    ["tasks", /scadenz|attivit|piano d.azione|intervent|priorit/, "tasks", "Apri Piano d’azione", "Attività aperte nel piano: "+openCount+". Di queste, "+p.overdue.length+" sono scadute e "+p.upcoming.length+" in scadenza entro 30 giorni. Sistemi senza screening registrato: "+p.screenings.length+". Verifica prima eventuali divieti, assegna responsabili e definisci scadenze interne.", [], ["Quali sono le scadenze normative?"]],
     ["policy", /policy|regolamento interno|linee guida interne/, "docs", "Apri Documenti", "La policy dovrebbe definire strumenti autorizzati, usi consentiti e vietati, trattamento dei dati, controllo umano degli output, segnalazioni, formazione, referente e revisione. In Documenti puoi preparare una bozza da adattare e approvare.", [], ["Quali sono gli obblighi privacy?","Come organizzo la formazione?"]],
     ["docs", /document|export|esport|evidenz|report/, "docs", "Apri Documenti", "Esporta i registri dei sistemi, il piano d’azione e la formazione. Conserva le evidenze delle valutazioni e prepara la policy interna. I documenti prodotti non costituiscono certificazione.", [], ["Dove allego la visura?"]],
     ["scope", /cos.e.{0,8}(ai act|regolamento)|cosa prevede.{0,10}ai act|si applica|a chi.{0,15}applica|cosa e l.ai act|iniziare|da dove parto/, "systems", "Apri Registro IA", "L’AI Act disciplina sistemi e modelli IA secondo finalità, rischio e ruolo. Parti dall’inventario degli strumenti, individua il ruolo, verifica divieti, alto rischio, trasparenza e alfabetizzazione IA. Gli obblighi cambiano secondo il caso.", [law,["Commissione europea",sources.guidance]], ["Qual è il mio ruolo?","Come registro ChatGPT?"]],
@@ -198,4 +199,68 @@ export function workspacePriorities(workspace, today = new Date()) {
     reviews,
     prohibited: systems.filter(x => x && x.assessment?.scenario === "prohibited")
   };
+}
+
+/* Evidence belongs to the exact classification context. */
+export function assessmentEvidence(previous, context) {
+  if (!previous || previous.role !== context.role ||
+      previous.scenario !== context.scenario ||
+      Boolean(previous.transparency) !== Boolean(context.transparency)) return {};
+  return Object.fromEntries(assessmentChecks(context.scenario, context.role, context.transparency)
+    .filter(check => previous.evidence?.[check.id]?.label === check.label)
+    .map(check => [check.id, previous.evidence[check.id]]));
+}
+
+/* Validate a workspace backup before creating an independent local copy. */
+export function validateWorkspaceBackup(value) {
+  const record = x => x !== null && typeof x === "object" && !Array.isArray(x);
+  const fail = () => { throw new Error("Copia JSON non valida: verifica il formato e i registri."); };
+  if (!record(value) || typeof value.name !== "string" || !value.name.trim() ||
+      value.name.trim().length > 150 || !record(value.data) ||
+      !Array.isArray(value.data.systems) || !Array.isArray(value.data.tasks)) fail();
+  const data = value.data;
+  for (const key of ["systems","tasks","training","consultations","interviews","survey","docs"]) {
+    if (data[key] === undefined) continue;
+    if (!Array.isArray(data[key]) || data[key].some(row => !record(row))) fail();
+    if (["systems","tasks"].includes(key)) {
+      const ids = data[key].map(row => row.id);
+      if (ids.some(id => typeof id !== "string" || !id.trim()) || new Set(ids).size !== ids.length) fail();
+    }
+    for (const row of data[key]) {
+      for (const field of ["name","purpose","risk","date","status","note","type"]) {
+        if (row[field] != null && typeof row[field] !== "string") fail();
+      }
+      if (row.assessment != null) {
+        const assessment = row.assessment;
+        if (!record(assessment) || !assess({scenario:assessment.scenario,role:assessment.role})) fail();
+        for (const key of ["date","review","title","owner","reason","sourceDate"]) {
+          if (assessment[key] != null && typeof assessment[key] !== "string") fail();
+        }
+        if (assessment.transparency != null && typeof assessment.transparency !== "boolean") fail();
+        if (assessment.evidence != null && (!record(assessment.evidence) ||
+            Object.values(assessment.evidence).some(item => !record(item) ||
+            typeof item.label !== "string" || typeof item.done !== "boolean" ||
+            (item.reference != null && typeof item.reference !== "string")))) fail();
+      }
+      if (row.assessmentHistory != null && !Array.isArray(row.assessmentHistory)) fail();
+    }
+  }
+  if (data.policyDraft != null && typeof data.policyDraft !== "string") fail();
+  const result = {name:value.name.trim(),data:JSON.parse(JSON.stringify(data))};
+  for (const key of ["kind","tax","sector","contact"]) {
+    if (value[key] != null && typeof value[key] !== "string") fail();
+    if (typeof value[key] === "string") result[key] = value[key];
+  }
+  if (value.visura || value.visuraData) {
+    if (typeof value.visura !== "string" || !/\.pdf$/i.test(value.visura) ||
+        typeof value.visuraData !== "string") throw new Error("La copia non contiene una visura PDF completa.");
+    const match = value.visuraData.match(/^data:(?:application\/(?:pdf|octet-stream)|);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!match || match[1].length > Math.ceil(2*1024*1024/3)*4) throw new Error("Visura non valida o superiore a 2 MB.");
+    let bytes;
+    try { bytes = atob(match[1]); } catch { throw new Error("Visura PDF non valida."); }
+    if (!bytes.startsWith("%PDF-") || bytes.length > 2*1024*1024) throw new Error("Visura PDF non valida o superiore a 2 MB.");
+    result.visura = value.visura;
+    result.visuraData = value.visuraData;
+  }
+  return result;
 }
