@@ -247,10 +247,11 @@ export function validateWorkspaceBackup(value) {
   }
   if (data.policyDraft != null && typeof data.policyDraft !== "string") fail();
   const result = {name:value.name.trim(),data:JSON.parse(JSON.stringify(data))};
-  for (const key of ["kind","tax","sector","contact"]) {
+  for (const key of ["kind","tax","sector","contact","displayName","vat","fiscalCode","address","postalCode","city","province","country","phone","email","pec"]) {
     if (value[key] != null && typeof value[key] !== "string") fail();
     if (typeof value[key] === "string") result[key] = value[key];
   }
+  if(value.logoData != null){if(!validLogoData(value.logoData))throw new Error("Logo non valido o superiore a 2 MB.");result.logoData=value.logoData;}
   if (value.visura || value.visuraData) {
     if (typeof value.visura !== "string" || !/\.pdf$/i.test(value.visura) ||
         typeof value.visuraData !== "string") throw new Error("La copia non contiene una visura PDF completa.");
@@ -263,4 +264,14 @@ export function validateWorkspaceBackup(value) {
     result.visuraData = value.visuraData;
   }
   return result;
+}
+
+/* Only raster logos; exclude SVG and arbitrary data URLs. */
+export function validLogoData(value) {
+  const match=typeof value==="string" && value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+  if(!match || match[2].length>Math.ceil(2*1024*1024/3)*4)return false;
+  try {
+    const bytes=atob(match[2]);if(bytes.length>2*1024*1024)return false;
+    return match[1]==="png"?bytes.startsWith("\x89PNG\r\n\x1a\n"):match[1]==="jpeg"?bytes.startsWith("\xff\xd8\xff"):bytes.startsWith("RIFF")&&bytes.slice(8,12)==="WEBP";
+  }catch{return false;}
 }
