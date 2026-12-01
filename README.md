@@ -45,3 +45,7 @@ Lo screening è orientativo. Dal Registro IA si può salvare la valutazione per 
 ## Pubblicazione
 
 GitHub Pages serve il frontend statico dalla radice del ramo configurato. Non esegue il server Node.js. Per la modalità con account, pubblicare il server e il frontend sulla stessa origine. Tenere il database e i backup fuori da qualunque percorso pubblico. Verificare accesso, permessi, allegati e ripristino sul servizio effettivo prima di caricare dati aziendali.
+
+## Affidabilità della modalità locale
+
+In **Dati e account → Strumenti avanzati** puoi esportare una copia JSON, ripristinarla come nuova organizzazione (senza sovrascrivere dati esistenti) o eliminare l'organizzazione selezionata dopo conferma. Un archivio locale vuoto resta vuoto anche dopo il ricaricamento. Le valutazioni con ruolo, scenario o trasparenza modificati richiedono un nuovo controllo delle evidenze; la valutazione precedente è conservata nel campo `assessmentHistory` della copia JSON. Le esportazioni correnti mostrano soltanto le verifiche pertinenti allo screening corrente.
