@@ -1,6 +1,6 @@
 import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData } from "./risk.js?v=account-profile-20261201";
 
-import { createAccountUI } from "./account-ui.js?v=account-verification-v2";
+import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -2080,7 +2080,7 @@ function renderSettings() {
     ${
       current.role === "owner"
         ? `<h2>Team e permessi</h2><div id="memberList"></div><div class="account-team-box"><h3>Invita un collaboratore</h3><p class="muted">L’invito è valido 7 giorni e può essere accettato soltanto con l’email verificata del destinatario.</p><form id="inviteForm"><label>Email<input name="email" type="email" required maxlength="254"></label><label>Ruolo<select name="role" required><option value="">Seleziona ruolo</option><option value="editor">Collaboratore</option><option value="viewer">Lettore</option></select></label><button type="submit">Invia invito</button></form><div id="invitationList"></div><p id="invitationNotice" role="status"></p></div>
-    <form id="memberForm"><label>Email di un account già registrato<input name="email" type="email" required></label>
+    <form id="memberForm"><label>Email di un membro dell’organizzazione<input name="email" type="email" required></label>
     <label>Permesso<select name="role"><option value="editor">Collaboratore</option><option value="viewer">Lettore</option><option value="remove">Revoca</option></select></label>
     <button>Aggiorna accesso</button></form><p><button id="deleteOrg" class="secondary">Elimina organizzazione</button></p>`
         : ""
