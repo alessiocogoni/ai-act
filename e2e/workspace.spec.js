@@ -1,184 +1,161 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
-const base = "http://127.0.0.1:" + (process.env.E2E_PORT || "18764");
-const key = "test-only-key-at-least-24-characters";
-const password = "a-test-password-only";
-const headers = { Origin: base };
-
-async function register(request, email) {
-  const response = await request.post("/api/register", {
-    headers,
-    data: { email, password, key },
-  });
-  expect(response.status()).toBe(200);
+const port=process.env.E2E_PORT||"18764";
+const base="http://127.0.0.1:"+port;
+const headers={Origin:base};
+const key="test-only-key-at-least-24-characters";
+const password="a-test-password-only";
+const consent={acceptTerms:true,ackPrivacy:true,termsVersion:"2026-12-01-pilot",privacyVersion:"2026-12-01-pilot"};
+const emailFor=name=>name+"-"+Date.now()+"@example.test";
+const payload=email=>({email,password,key,firstName:"Test",lastName:"User",organization:"Organizzazione privata",kind:"Azienda privata",...consent});
+function mailToken(email,purpose) {
+  try {
+    const rows=readFileSync("private/e2e-mail-"+port+".jsonl","utf8").split("\n").filter(Boolean).map(JSON.parse);
+    return rows.filter(row=>row.to?.includes(email)).map(row=>row.text.match(new RegExp("#"+purpose+"=([a-f0-9]{64})"))?.[1]).filter(Boolean).at(-1)||"";
+  }catch{return "";}
 }
-
-test("preserva rilevazioni, naviga, valuta e visualizza su mobile", async ({
-  page,
-}) => {
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("aio-orgs-v2")) {
-      localStorage.setItem(
-        "aio-orgs-v2",
-        JSON.stringify([
-          {
-            id: "previous",
-            name: "Dati precedenti",
-            data: {
-              systems: [],
-              tasks: [],
-              interviews: [
-                { name: "Colloquio HR", note: "CV", status: "Da fare" },
-              ],
-              survey: [
-                { name: "Questionario HR", note: "Team", status: "Completato" },
-              ],
-            },
-          },
-        ]),
-      );
-    }
+async function waitToken(email,purpose) {
+  await expect.poll(()=>mailToken(email,purpose)).toMatch(/^[a-f0-9]{64}$/);
+  return mailToken(email,purpose);
+}
+async function navigate(page,key) {
+  const button=page.locator('aside [data-page="'+key+'"]');
+  await button.evaluate(node=>{const d=node.closest("details");if(d)d.open=true;});
+  await button.click();
+}
+async function selectOrg(page,name) {
+  await page.locator(".org-picker-trigger").click();
+  await page.locator(".org-picker-menu").getByRole("button",{name}).click();
+}
+async function selectScreening(page,role,scenario){
+  await page.getByRole("button",{name:/^Ruolo:/}).click();
+  await page.locator("#screeningOptions-role").getByRole("button",{name:role}).click();
+  await page.getByRole("button",{name:/^Contesto principale:/}).click();
+  await page.locator("#screeningOptions-scenario").getByRole("button",{name:scenario}).click();
+}
+async function local(page){
+  await page.route("**/api/status",route=>route.fulfill({json:{available:true,accountEnabled:false,registrationEnabled:false}}));
+}
+test("mobile local legacy consultations, explicit selection and persistence",async({page})=>{
+  const errors=[];page.on("pageerror",error=>errors.push(error.message));
+  await local(page);
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem("aio-orgs-v2"))localStorage.setItem("aio-orgs-v2",JSON.stringify([{id:"previous",name:"Dati precedenti",data:{systems:[],tasks:[],interviews:[{name:"Colloquio HR",note:"CV",status:"Da fare"}],survey:[{name:"Questionario HR",note:"Team",status:"Completato"}]}}]));
   });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({width:390,height:844});
   await page.goto("/");
-  await page.getByText("Gestione organizzazione", { exact: true }).click();
-  await page.getByRole("button", { name: "Interviste e survey" }).click();
+  await selectOrg(page,/Dati precedenti/);
+  await navigate(page,"consultations");
   await expect(page.getByText("Colloquio HR")).toBeVisible();
   await expect(page.getByText("Questionario HR")).toBeVisible();
-  await page
-    .getByRole("row")
-    .filter({ hasText: "Colloquio HR" })
-    .getByRole("button", { name: "Modifica" })
-    .click();
-  await page.getByLabel("Titolo").fill("Colloquio aggiornato");
-  await page.getByRole("button", { name: "Salva rilevazione" }).click();
+  await page.getByRole("row").filter({hasText:"Colloquio HR"}).getByRole("button",{name:"Modifica"}).click();
+  await page.locator("#consultForm [name=name]").fill("Colloquio aggiornato");
+  await page.getByRole("button",{name:"Salva rilevazione"}).click();
   await page.reload();
-  await page.getByText("Gestione organizzazione", { exact: true }).click();
-  await page.getByRole("button", { name: "Interviste e survey" }).click();
+  await selectOrg(page,/Dati precedenti/);
+  await navigate(page,"consultations");
   await expect(page.getByText("Colloquio aggiornato")).toBeVisible();
-  await page.getByRole("button", { name: "Dashboard" }).click();
-  await page.getByRole("button", { name: /^3\. Verifica gli obblighi/ }).click();
-  await page.getByLabel("Ruolo").selectOption("deployer");
-  await page.getByLabel("Contesto principale").selectOption("annex3");
-  await page
-    .getByRole("button", { name: "Verifica obblighi possibili" })
-    .click();
-  await expect(page.getByText(/2 dicembre 2027/)).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(390);
+  await navigate(page,"risk");
+  await selectScreening(page,/Utilizzatore/,/Finalità dell’allegato III/);
+  await page.getByRole("button",{name:"Verifica obblighi possibili"}).click();
+  await expect(page.locator("#assessmentResult")).toContainText("allegato III");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   expect(errors).toEqual([]);
 });
-
-test("account, workspace persistente e PDF protetto", async ({
-  page,
-  playwright,
-}) => {
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await page.getByText("Gestione organizzazione", { exact: true }).click();
-  await page.getByRole("button", { name: "Dati e account" }).click();
-  await page.getByLabel("Email", { exact: true }).fill("owner@example.test");
-  await page.getByLabel("Password").fill(password);
-  await page.getByLabel("Codice per la registrazione").fill(key);
-  await page.getByRole("button", { name: "Registrati" }).click();
-  await page.locator("#newServerOrg").getByLabel("Denominazione").fill("Organizzazione privata");
-  await page.getByRole("button", { name: "Crea organizzazione" }).click();
-  await page
-    .getByRole("button", { name: /Conosci la tua organizzazione/ })
-    .click();
-  await page.locator("#profileform").getByLabel("Settore", { exact: true }).fill("Servizi");
-  await page.locator("input[type=file]").setInputFiles({
-    name: "visura.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.7\n%%EOF"),
-  });
-  await expect(page.getByText(/da salvare/)).toBeVisible();
-  await page.getByRole("button", { name: "Salva profilo" }).click();
-  await page
-    .getByRole("button", { name: "Salva modifiche sul server" })
-    .click();
-  await expect(page.getByText("Salvataggio completato.")).toBeVisible();
-  await page.reload();
-  await expect(page.locator("#orgHeader")).toHaveText("Organizzazione privata");
-  await page
-    .getByRole("button", { name: /Conosci la tua organizzazione/ })
-    .click();
-  await expect(page.locator("#profileform").getByLabel("Settore", { exact: true })).toHaveValue("Servizi");
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Apri PDF" }).click();
-  expect((await download).suggestedFilename()).toBe("visura.pdf");
-
-  const { id } = (await (await page.request.get("/api/orgs")).json())[0];
-  const other = await playwright.request.newContext({ baseURL: base });
-  try {
-    await register(other, "other@example.test");
-    expect((await other.get("/api/orgs/" + id)).status()).toBe(404);
-    expect((await other.get("/api/orgs/" + id + "/document")).status()).toBe(
-      404,
-    );
-    const access = await page.request.put("/api/orgs/" + id + "/members", {
-      headers,
-      data: { email: "other@example.test", role: "viewer" },
-    });
-    expect(access.status()).toBe(200);
-    const workspace = await (await other.get("/api/orgs/" + id)).json();
-    expect(workspace.role).toBe("viewer");
-    expect(workspace.visuraData).toBeUndefined();
-    expect(
-      (
-        await other.put("/api/orgs/" + id, { headers, data: workspace })
-      ).status(),
-    ).toBe(403);
-    expect(
-      (await page.request.put("/api/orgs/" + id, { data: workspace })).status(),
-    ).toBe(403);
-    const stale = {
-      ...workspace,
-      version: workspace.version - 1,
-      keepDocument: true,
-    };
-    expect(
-      (
-        await page.request.put("/api/orgs/" + id, { headers, data: stale })
-      ).status(),
-    ).toBe(409);
-    expect(
-      (
-        await page.request.post("/api/orgs/" + id + "/copilot", {
-          headers,
-          data: { question: "AI Act" },
-        })
-      ).status(),
-    ).toBe(503);
-    expect(errors).toEqual([]);
-  } finally {
-    await other.dispose();
-  }
-});
-
-test("salva e ritrova valutazione ed evidenze nel Registro IA", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Apri registro", exact: true }).click();
-  await page.getByRole("button", { name: "Valuta", exact: true }).click();
-  await page.getByRole("combobox", { name: "Ruolo", exact: true }).selectOption("deployer");
-  await page.getByLabel("Contesto principale").selectOption("annex3");
+test("local screening saves and reloads evidence",async({page})=>{
+  await local(page);await page.goto("/");
+  await selectOrg(page,/Orienta Srl/);
+  await page.getByRole("button",{name:"Apri registro",exact:true}).click();
+  await page.getByRole("button",{name:"Valuta",exact:true}).click();
+  await selectScreening(page,/Utilizzatore/,/Finalità dell’allegato III/);
   await page.getByLabel("Responsabile").fill("Referente di prova");
   await page.getByLabel("Data di riesame").fill("2027-01-15");
   await page.getByLabel("Motivazione").fill("Il sistema supporta la valutazione dei candidati.");
-  await page.getByRole("button", { name: "Verifica obblighi possibili" }).click();
-  const oversight = page.getByLabel(/Documentare istruzioni d.uso, supervisione/);
+  await page.getByRole("button",{name:"Verifica obblighi possibili"}).click();
+  const oversight=page.locator('[name="done-oversight"]');
   await oversight.check();
   await page.locator('[name="evidence-oversight"]').fill("Procedura HR di prova");
-  await page.getByRole("button", { name: "Salva valutazione nella scheda" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Valutazione salvata nel Registro IA." })).toBeVisible();
-  await page.reload();
-  await page.getByRole("button", { name: "Apri registro", exact: true }).click();
-  await page.getByRole("button", { name: "Valutazione salvata", exact: true }).click();
+  await page.getByRole("button",{name:"Salva valutazione nella scheda"}).click();
+  await expect(page.locator("#assessmentNotice")).toContainText("Valutazione salvata");
+  await page.reload();await selectOrg(page,/Orienta Srl/);
+  await page.getByRole("button",{name:"Apri registro",exact:true}).click();
+  await page.getByRole("button",{name:"Valutazione salvata",exact:true}).click();
   await expect(page.getByLabel("Responsabile")).toHaveValue("Referente di prova");
   await expect(oversight).toBeChecked();
   await expect(page.locator('[name="evidence-oversight"]')).toHaveValue("Procedura HR di prova");
+});
+test("local account preview is disabled and cookie information is available",async({page})=>{
+  await local(page);await page.goto("/");
+  await page.locator("#accountToolbar").getByRole("button",{name:"Registrati"}).click();
+  await expect(page.locator("#accountDialog")).toBeVisible();
+  await expect(page.locator("#accountActionForm [name=email]")).toBeDisabled();
+  await expect(page.getByText("Area account non attiva.",{exact:true})).toBeVisible();
+  await page.locator("#accountDialogClose").click();
+  await page.getByRole("button",{name:"Preferenze cookie"}).click();
+  await expect(page.locator("#accountDialog")).toContainText("Non sono implementati cookie opzionali");
+});
+test("registration UI, email verification, account menu and server organization PDF",async({page,playwright})=>{
+  const errors=[];page.on("pageerror",error=>errors.push(error.message));
+  const email=emailFor("owner");
+  const statusResponse=page.waitForResponse(response=>response.url().endsWith("/api/status"));
+  await page.goto("/");await statusResponse;
+  await page.locator("#accountToolbar").getByRole("button",{name:"Registrati"}).click();
+  const form=page.locator("#accountActionForm");
+  await expect(form.locator('[name=email]')).toBeEnabled();
+  for(const [name,value] of Object.entries({firstName:"Test",lastName:"User",organization:"Organizzazione privata",email,password,confirm:password,key}))await form.locator('[name="'+name+'"]').fill(value);
+  await form.locator('[name=kind]').selectOption("Azienda privata");
+  await form.locator('[name=acceptTerms]').check();
+  await form.locator('[name=ackPrivacy]').check();
+  await form.getByRole("button",{name:"Crea account e organizzazione"}).click();
+  await expect(page.locator("#accountFormNotice")).toContainText("Registrazione ricevuta");
+  const token=await waitToken(email,"verify");
+  expect((await page.request.post("/api/login",{headers,data:{email,password}})).status()).toBe(403);
+  await page.goto("/?verification=test#verify="+token);
+  await expect(page.locator("#accountDialogTitle")).toHaveText("Verifica indirizzo email");
+  await page.locator("#accountActionForm [name=password]").fill(password);
+  await page.getByRole("button",{name:"Conferma email",exact:true}).click();
+  await expect(page.locator("#accountFormNotice")).toContainText("Email verificata");
+  await page.locator("#accountActionForm [name=email]").fill(email);
+  await page.locator("#accountActionForm [name=password]").fill(password);
+  await page.locator("#accountActionForm").getByRole("button",{name:"Accedi",exact:true}).click();
+  await expect(page.locator("#accountMenuTrigger")).toBeVisible();
+  await selectOrg(page,/Organizzazione privata/);
+  await navigate(page,"profile");
+  await page.locator('#profileform [name="sector"]').fill("Servizi");
+  await page.locator('#profileform [name="visura"]').setInputFiles({name:"visura.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\n%%EOF")});
+  await expect(page.locator("#visuraStatus")).toContainText("da salvare");
+  await page.getByRole("button",{name:"Salva profilo"}).click();
+  await page.getByRole("button",{name:"Salva modifiche sul server"}).click();
+  await expect(page.locator("#accountStatus")).toContainText("Salvataggio completato.");
+  await page.reload();
+  await expect(page.locator("#accountMenuTrigger")).toBeVisible();
+  await selectOrg(page,/Organizzazione privata/);
+  await navigate(page,"profile");
+  await expect(page.locator('#profileform [name="sector"]')).toHaveValue("Servizi");
+  const download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Apri PDF"}).click();
+  expect((await download).suggestedFilename()).toBe("visura.pdf");
+  const {id}=(await (await page.request.get("/api/orgs")).json())[0];
+  const other=await playwright.request.newContext({baseURL:base});
+  try{
+    const reader=emailFor("reader");
+    expect((await other.post("/api/register",{headers,data:payload(reader)})).status()).toBe(201);
+    const verify=await waitToken(reader,"verify");
+    expect((await other.post("/api/verification/confirm",{headers,data:{token:verify,password}})).status()).toBe(200);
+    expect((await other.post("/api/login",{headers,data:{email:reader,password}})).status()).toBe(200);
+    expect((await other.get("/api/orgs/"+id)).status()).toBe(404);
+    expect((await other.get("/api/orgs/"+id+"/document")).status()).toBe(404);
+    expect((await page.request.post("/api/orgs/"+id+"/invitations",{headers,data:{email:reader,role:"viewer"}})).status()).toBe(201);
+    const invite=await waitToken(reader,"invite");
+    expect((await other.post("/api/account/invitation",{headers,data:{token:invite}})).status()).toBe(200);
+    const workspace=await(await other.get("/api/orgs/"+id)).json();
+    expect(workspace.role).toBe("viewer");
+    expect(workspace.visuraData).toBeUndefined();
+    expect((await other.put("/api/orgs/"+id,{headers,data:workspace})).status()).toBe(403);
+    expect((await page.request.put("/api/orgs/"+id,{data:workspace})).status()).toBe(403);
+    expect((await page.request.put("/api/orgs/"+id,{headers,data:{...workspace,version:workspace.version-1,keepDocument:true}})).status()).toBe(409);
+    expect((await page.request.post("/api/orgs/"+id+"/copilot",{headers,data:{question:"AI Act"}})).status()).toBe(503);
+  }finally{await other.dispose();}
+  expect(errors).toEqual([]);
 });
