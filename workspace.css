@@ -212,3 +212,22 @@ main,#content{background:transparent!important}
 .priority-overview .priority-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12px;line-height:1.4;padding:10px 13px}
 .priority-overview .priority-actions svg{width:15px;height:15px;flex:none}
 @media(max-width:480px){.priority-overview .priority-actions{width:100%}.priority-overview .priority-actions button{flex:1 1 auto}.priority-overview .priority-tile{padding:14px}}
+
+/* Profile examples: same visual language as the guided status selectors. */
+#profileform .profile-example-picker{padding:16px;margin:0;border-radius:14px;background:linear-gradient(145deg,#F3F7FF,#F6F1FD)}
+#profileform .profile-example-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px;color:var(--ink)}
+#profileform .profile-example-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:var(--gradient);color:var(--ink)}
+#profileform .profile-example-icon svg{width:24px;height:24px}
+#profileform .profile-example-heading strong{font-size:14px;font-weight:700}
+#profileform .profile-example-heading small{margin:2px 0 0;font-size:11px;color:var(--muted)}
+#profileform .profile-example-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#fff;color:var(--ink);font-weight:550;line-height:1.45}
+#profileform .profile-example-trigger svg{width:17px;height:17px;flex:none;color:#66509E;transition:transform .18s}
+#profileform .profile-example-trigger[aria-expanded="true"] svg{transform:rotate(180deg)}
+#profileform .profile-example-options{position:static;width:100%;margin-top:8px;box-shadow:0 8px 24px #30264C0C}
+#profileform .profile-example-options[hidden],#profileform .profile-example-notice[hidden]{display:none}
+#profileform .profile-example-choice{width:100%;padding:12px;gap:5px;border-radius:9px}
+#profileform .profile-example-choice strong{font-size:14px;color:var(--ink)}
+#profileform .profile-example-sector{display:inline-block;padding:4px 8px;border-radius:6px;background:#EDE5FA;color:#66509E;font-size:11px;font-weight:650;line-height:1.4}
+#profileform .profile-example-choice small{margin:0;color:var(--muted);font-size:12px}
+#profileform .profile-example-note{margin-top:9px}
+#profileform .profile-example-notice{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:#66509E}
