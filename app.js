@@ -711,9 +711,83 @@ const exampleSets = {
     ["Comune Demo", "Pubblica amministrazione", "Servizi pubblici"],
   ],
 };
+function attachProfileExamples(form) {
+  const box = document.createElement("div");
+  box.className = "example-picker profile-example-picker";
+  const heading = document.createElement("div");
+  heading.className = "profile-example-heading";
+  heading.innerHTML = '<span class="profile-example-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V4h12v17M10 21v-4h4v4M9 8h1m4 0h1m-6 4h1m4 0h1"/></svg></span><div><strong>Parti da un esempio</strong><small>Facoltativo · dati dimostrativi</small></div>';
+  const wrap = document.createElement("div");
+  wrap.className = "risk-picker profile-example-control";
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "risk-trigger profile-example-trigger";
+  trigger.innerHTML = '<span>Scegli un esempio (facoltativo)</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-controls", "profileExampleOptions");
+  const menu = document.createElement("div");
+  menu.className = "risk-options profile-example-options";
+  menu.id = "profileExampleOptions";
+  menu.hidden = true;
+  const note = document.createElement("small");
+  note.className = "profile-example-note";
+  note.textContent = "Scegli un esempio per compilare ragione sociale, settore e referente. Puoi modificarli prima di salvare.";
+  const notice = document.createElement("p");
+  notice.className = "profile-example-notice";
+  notice.setAttribute("role", "status");
+  notice.hidden = true;
+  function toggle(open) {
+    menu.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+  }
+  exampleSets.profile.forEach(row => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "risk-choice profile-example-choice";
+    const title = document.createElement("strong");
+    title.textContent = row[0];
+    const sector = document.createElement("span");
+    sector.className = "profile-example-sector";
+    sector.textContent = row[1];
+    const detail = document.createElement("small");
+    detail.textContent = "Referente: " + row[2];
+    button.append(title, sector, detail);
+    button.onclick = () => {
+      if (managed && current.role === "viewer") return;
+      ["name","sector","contact"].forEach((key, index) => {
+        if (!form.elements[key]) return;
+        form.elements[key].value = row[index];
+        form.elements[key].dispatchEvent(new Event("input", {bubbles:true}));
+      });
+      notice.textContent = "Esempio inserito: " + row[0] + ". Nessun dato salvato automaticamente.";
+      notice.hidden = false;
+      toggle(false);
+      trigger.focus();
+    };
+    menu.append(button);
+  });
+  trigger.onclick = () => toggle(menu.hidden);
+  wrap.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggle(false);
+      trigger.focus();
+    }
+  });
+  wrap.addEventListener("focusout", event => {
+    if (!wrap.contains(event.relatedTarget)) toggle(false);
+  });
+  if (managed && current.role === "viewer") wrap.inert = true;
+  wrap.append(trigger, menu);
+  box.append(heading, wrap, note, notice);
+  form.prepend(box);
+}
+
 function attachExamples(form, key) {
   if (!form || form.querySelector(".example-picker") || !exampleSets[key])
     return;
+  if (key === "profile") { attachProfileExamples(form); return; }
   const box = document.createElement("div");
   box.className = "example-picker";
   const label = document.createElement("label");
