@@ -1,4 +1,6 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup } from "./risk.js?v=reliability-20261201";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData } from "./risk.js?v=account-profile-20261201";
+
+import { createAccountUI } from "./account-ui.js?v=accounts-pilot-20261201";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -468,12 +470,12 @@ function syncOrg() {
   $("orgSelect").innerHTML =
     '<option value="">Seleziona organizzazione</option>' + orgs
       .map(
-        (o) => '<option value="' + esc(o.id) + '">' + esc(o.name) + "</option>",
+        (o) => '<option value="' + esc(o.id) + '">' + esc(o.displayName || o.name) + "</option>",
       )
       .join("") +
     (managed ? "" : '<option value="new">Nuova organizzazione</option>');
   $("orgSelect").value = current.id;
-  $("orgHeader").textContent = current.name || "Nessuna organizzazione selezionata";
+  $("orgHeader").textContent = current.displayName || current.name || "Nessuna organizzazione selezionata";
   $("orgHeader").closest(".header-workspace")?.classList.toggle("is-empty", !current.id);
   if ($("orgHeaderLabel")) $("orgHeaderLabel").textContent = current.id ? "ORGANIZZAZIONE ATTIVA" : "SPAZIO DI LAVORO";
   renderOrgPicker();
@@ -501,7 +503,7 @@ function renderOrgPicker() {
   }
   const initials = name => String(name || "Organizzazione").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase();
   if (floatingMenu && picker.contains(floatingMenu.menu)) closeFloatingMenu();
-  picker.innerHTML = '<button type="button" class="org-picker-trigger" aria-expanded="false" aria-controls="orgPickerMenu"><span class="org-avatar">'+esc(current.id ? initials(current.name) : "＋")+'</span><span class="org-picker-copy"><small>'+(current.id ? 'ATTIVA' : 'SCEGLI PER INIZIARE')+'</small><strong>'+esc(current.name || "Seleziona organizzazione")+'</strong></span></button><div class="org-picker-menu" id="orgPickerMenu" hidden><div class="org-menu-title">Le tue organizzazioni</div><div class="org-menu-items">'+orgs.map(o=>'<button type="button" class="org-option'+(o.id===current.id?' selected':'')+'" data-org="'+esc(o.id)+'" '+(o.id===current.id?'aria-current="true"':'')+'><span class="org-avatar">'+esc(initials(o.name))+'</span><span class="org-option-name">'+esc(o.name)+'</span>'+(o.id===current.id?'<span class="org-check" aria-hidden="true">✓</span>':'')+'</button>').join("")+'</div>'+(!managed?'<button type="button" class="org-add" data-org="new"><span aria-hidden="true">＋</span> Nuova organizzazione</button>':'')+'</div>';
+  picker.innerHTML = '<button type="button" class="org-picker-trigger" aria-expanded="false" aria-controls="orgPickerMenu"><span class="org-avatar">'+esc(current.id ? initials(current.displayName || current.name) : "＋")+'</span><span class="org-picker-copy"><small>'+(current.id ? 'ATTIVA' : 'SCEGLI PER INIZIARE')+'</small><strong>'+esc(current.displayName || current.name || "Seleziona organizzazione")+'</strong></span></button><div class="org-picker-menu" id="orgPickerMenu" hidden><div class="org-menu-title">Le tue organizzazioni</div><div class="org-menu-items">'+orgs.map(o=>'<button type="button" class="org-option'+(o.id===current.id?' selected':'')+'" data-org="'+esc(o.id)+'" '+(o.id===current.id?'aria-current="true"':'')+'><span class="org-avatar">'+esc(initials(o.displayName || o.name))+'</span><span class="org-option-name">'+esc(o.displayName || o.name)+'</span>'+(o.id===current.id?'<span class="org-check" aria-hidden="true">✓</span>':'')+'</button>').join("")+'</div>'+(!managed?'<button type="button" class="org-add" data-org="new"><span aria-hidden="true">＋</span> Nuova organizzazione</button>':'')+'</div>';
   const trigger = picker.querySelector(".org-picker-trigger");
   const menu = picker.querySelector(".org-picker-menu");
   trigger.onclick = () => toggleFloatingMenu(menu, trigger, menu.hidden);
@@ -561,6 +563,12 @@ $("orgForm").onsubmit = (e) => {
   go("profile");
 };
 $("orgForm").elements.name.oninput = (e) => e.target.setCustomValidity("");
+const orgProfileFields = [["displayName","Nome visualizzato"],["vat","Partita IVA"],["fiscalCode","Codice fiscale"],["address","Indirizzo sede"],["postalCode","CAP"],["city","Città"],["province","Provincia"],["country","Paese"],["phone","Telefono"],["email","Email aziendale"],["pec","PEC"]];
+function organizationIdentityHTML(org) {
+  const logo = validLogoData(org.logoData) ? '<img alt="Logo organizzazione" src="'+esc(org.logoData)+'">' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V4h12v17M10 21v-4h4v4M9 8h1m4 0h1m-6 4h1m4 0h1"/></svg>';
+  return '<div class="org-identity-panel"><h3>Identità dell’organizzazione</h3><div class="org-logo-row"><span class="org-logo-preview" id="orgLogoPreview">'+logo+'</span><div><label>Logo aziendale<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><small class="muted">PNG, JPG o WEBP · massimo 2 MB</small><p id="orgLogoNotice" role="status"></p><button type="button" id="orgLogoRemove" class="secondary" '+(validLogoData(org.logoData)?'':'hidden')+'>Rimuovi logo</button></div></div><div class="org-identity-grid">'+orgProfileFields.map(([key,label])=>'<label>'+label+'<input name="'+key+'" maxlength="250" '+(key==="email"||key==="pec"?'type="email"':key==="phone"?'type="tel"':'type="text"')+' value="'+esc(org[key])+'"></label>').join("")+'</div></div>';
+}
+
 function renderExtra() {
   let h = "<h1>" + titles[page] + "</h1>";
   if (page === "home") {
@@ -578,7 +586,7 @@ function renderExtra() {
       esc(current.sector) +
       '"></label><label>Referente<input name="contact" placeholder="Es. Mario Rossi, responsabile IT" value="' +
       esc(current.contact) +
-      '"></label><div class="visura-panel"><h3>Visura camerale</h3><p class="muted">Allega una visura camerale, ad esempio visura_azienda.pdf, per conservare il documento identificativo dell’impresa. Non viene analizzato automaticamente.</p><label class="dropzone" id="visuraDrop"><span class="upload-symbol">↑</span><strong>Seleziona o trascina il PDF</strong><span>PDF · massimo 2 MB</span><input type="file" name="visura" accept="application/pdf,.pdf"></label><p id="visuraStatus" role="status">' +
+      '"></label>' + organizationIdentityHTML(current) + '<div class="visura-panel"><h3>Visura camerale</h3><p class="muted">Allega una visura camerale, ad esempio visura_azienda.pdf, per conservare il documento identificativo dell’impresa. Non viene analizzato automaticamente.</p><label class="dropzone" id="visuraDrop"><span class="upload-symbol">↑</span><strong>Seleziona o trascina il PDF</strong><span>PDF · massimo 2 MB</span><input type="file" name="visura" accept="application/pdf,.pdf"></label><p id="visuraStatus" role="status">' +
       esc(current.visura || "Nessun documento allegato") +
       '</p><div class="visura-actions"><button type="button" class="secondary" id="visuraOpen" ' +
       (current.visuraData || (managed && current.visura) ? "" : "hidden") +
@@ -676,7 +684,24 @@ function renderExtra() {
       drop = $("visuraDrop"),
       status = $("visuraStatus");
     let pending = null,
-      removed = false;
+      removed = false, pendingLogo = undefined, logoSequence = 0;
+    const logoNotice = $("orgLogoNotice");
+    const logoPreview = $("orgLogoPreview");
+    form.elements.logo.onchange = async event => {
+      const file = event.target.files[0]; if(!file)return;
+      const sequence=++logoSequence;
+      try {
+        if(file.size>2*1024*1024 || !["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Seleziona un’immagine PNG, JPG o WEBP di massimo 2 MB.");
+        const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+        if(sequence!==logoSequence || !form.isConnected)return;
+        if(!validLogoData(value))throw new Error("Formato del logo non valido.");
+        pendingLogo=value;logoPreview.innerHTML='<img alt="Anteprima logo" src="'+esc(value)+'">';$("orgLogoRemove").hidden=false;logoNotice.textContent="Logo pronto: salva il profilo per confermare.";
+      }catch(error){if(sequence===logoSequence && form.isConnected)logoNotice.textContent=error.message||"Impossibile leggere il logo.";}
+    };
+    $("orgLogoRemove").onclick=()=>{
+      if(managed && current.role==="viewer")return;
+      logoSequence++;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoNotice.textContent="Logo da rimuovere al salvataggio.";
+    };
     async function choose(file) {
       if (!file) return;
       const header = await file.slice(0, 5).text();
@@ -741,7 +766,10 @@ function renderExtra() {
           delete target.visura;
           delete target.visuraData;
         }
-        for (let k of ["name", "tax", "sector", "contact"])
+        if(current !== target || !form.isConnected)throw new Error("Organizzazione cambiata durante il salvataggio.");
+        if(pendingLogo===null)delete target.logoData;
+        else if(pendingLogo!==undefined)target.logoData=pendingLogo;
+        for (let k of ["name", "tax", "sector", "contact", ...orgProfileFields.map(field=>field[0])])
           target[k] = String(f.get(k) || "").trim();
         persist();
         syncOrg();
@@ -1841,7 +1869,7 @@ async function api(path, method = "GET", data) {
         }),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Richiesta non riuscita.");
+  if (!response.ok) throw Object.assign(new Error(result.error || "Richiesta non riuscita."), {status:response.status});
   return result;
 }
 
@@ -1879,7 +1907,7 @@ async function saveManaged() {
     });
     current.version = version;
     const listEntry = orgs.find((item) => item.id === current.id);
-    if (listEntry) listEntry.name = payload.name;
+    if (listEntry) {listEntry.name=payload.name;listEntry.displayName=payload.displayName;}
     syncOrg();
     if (JSON.stringify(workspacePayload(current)) === JSON.stringify(payload)) {
       delete current.visuraData;
@@ -2006,7 +2034,7 @@ function renderSettings() {
       button.disabled = true;
       try {
         const file = form.elements.file.files[0];
-        if (!file || file.size > 5*1024*1024) throw new Error("Seleziona un file JSON non superiore a 5 MB.");
+        if (!file || file.size > 8*1024*1024) throw new Error("Seleziona un file JSON non superiore a 8 MB.");
         const data = validateWorkspaceBackup(JSON.parse(await file.text()));
         if (managed) throw new Error("Modalità di archiviazione cambiata. Ripeti l’operazione.");
         const copy = {...data,id:crypto.randomUUID()}; prepareWorkspace(copy);
@@ -2039,35 +2067,8 @@ function renderSettings() {
       }
     };
   const panel = $("accountPanel");
-  if (!endpointAvailable) {
-    panel.innerHTML = '<h2>Accesso e collaborazione</h2><p>Stai utilizzando la versione locale. L’accesso personale, la collaborazione e il salvataggio centralizzato richiedono la versione server.</p><p class="muted">Non è necessario creare un account per esplorare questa versione.</p>';
-    return;
-  }
   if (!managed) {
-    panel.innerHTML = `<h2>Accesso</h2><form id="loginForm">
-      <label>Email<input name="email" type="email" required autocomplete="username"></label>
-      <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>
-      <label>Codice per la registrazione<input name="key" type="password" autocomplete="off"></label>
-      <div class="account-controls"><button value="login">Accedi</button><button value="register" class="secondary">Registrati</button></div>
-    </form>`;
-    $("loginForm").onsubmit = async (event) => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(event.target));
-      const buttons = [...event.target.querySelectorAll("button")];
-      buttons.forEach((button) => (button.disabled = true));
-      try {
-        credentials = await api(
-          event.submitter?.value || "login",
-          "POST",
-          values,
-        );
-        await enterManaged();
-      } catch (error) {
-        updateAccountStatus(error.message);
-      } finally {
-        buttons.forEach((button) => (button.disabled = false));
-      }
-    };
+    panel.innerHTML = '<div class="account-settings-intro"><div><h2>Accesso e collaborazione</h2><p class="muted">'+(endpointAvailable?'Accedi con un account verificato per gestire le organizzazioni sul server.':'La versione locale conserva i dati nel browser. L’area account richiede il server configurato.')+'</p></div><div class="account-controls"><button type="button" class="secondary" data-account-view="login">Accedi</button><button type="button" data-account-view="register">Registrati</button></div></div>';
     return;
   }
   panel.innerHTML = `<h2>Organizzazioni</h2><p>Account ${esc(credentials.email)}${current.role ? " · " + esc(roleLabel(current.role)) : ""}</p>
@@ -2075,7 +2076,7 @@ function renderSettings() {
     <form id="importWorkspace"><label>Importa una copia da JSON<input name="file" type="file" accept=".json,application/json" required></label><button>Importa come nuova organizzazione</button></form>
     ${
       current.role === "owner"
-        ? `<h2>Accessi all’organizzazione</h2><div id="memberList"></div>
+        ? `<h2>Team e permessi</h2><div id="memberList"></div><div class="account-team-box"><h3>Invita un collaboratore</h3><p class="muted">L’invito è valido 7 giorni e può essere accettato soltanto con l’email verificata del destinatario.</p><form id="inviteForm"><label>Email<input name="email" type="email" required maxlength="254"></label><label>Ruolo<select name="role" required><option value="">Seleziona ruolo</option><option value="editor">Collaboratore</option><option value="viewer">Lettore</option></select></label><button type="submit">Invia invito</button></form><div id="invitationList"></div><p id="invitationNotice" role="status"></p></div>
     <form id="memberForm"><label>Email di un account già registrato<input name="email" type="email" required></label>
     <label>Permesso<select name="role"><option value="editor">Collaboratore</option><option value="viewer">Lettore</option><option value="remove">Revoca</option></select></label>
     <button>Aggiorna accesso</button></form><p><button id="deleteOrg" class="secondary">Elimina organizzazione</button></p>`
@@ -2101,7 +2102,7 @@ function renderSettings() {
     event.preventDefault();
     await runForm(event.target, async () => {
       const file = event.target.elements.file.files[0];
-      if (file.size > 5 * 1024 * 1024) throw new Error("File troppo grande.");
+      if (file.size > 8 * 1024 * 1024) throw new Error("File troppo grande.");
       await create(JSON.parse(await file.text()));
     });
   };
@@ -2125,6 +2126,26 @@ function renderSettings() {
         "</ul>";
     };
     refresh().catch((error) => updateAccountStatus(error.message));
+    const refreshInvitations = async () => {
+      const rows = await api("orgs/"+id+"/invitations");
+      if (current.id !== id || !$("invitationList")) return;
+      $("invitationList").innerHTML = rows.length ? '<h3>Inviti in attesa</h3><ul class="account-invites">'+rows.map(row=>'<li><span><strong>'+esc(row.email)+'</strong><small>'+esc(roleLabel(row.role))+' · scade il '+esc(new Date(row.expires).toLocaleDateString("it-IT"))+'</small></span><button type="button" class="secondary" data-revoke-invite="'+esc(row.id)+'">Revoca</button></li>').join("")+'</ul>' : '<p class="muted">Nessun invito in attesa.</p>';
+      $("invitationList").querySelectorAll("[data-revoke-invite]").forEach(button=>button.onclick=async()=>{
+        if(current.id!==id || !confirm("Revocare questo invito?"))return;
+        button.disabled=true;
+        try{await api("orgs/"+id+"/invitations","DELETE",{id:button.dataset.revokeInvite});await refreshInvitations();}catch(error){updateAccountStatus(error.message);button.disabled=false;}
+      });
+    };
+    refreshInvitations().catch(error=>updateAccountStatus(error.message));
+    $("inviteForm").onsubmit=async event=>{
+      event.preventDefault(); const form=event.target;
+      await runForm(form,async()=>{
+        await api("orgs/"+id+"/invitations","POST",Object.fromEntries(new FormData(form)));
+        if(current.id!==id || !form.isConnected)return;
+        form.reset();$("invitationNotice").textContent="Invito inviato.";
+        await refreshInvitations();
+      });
+    };
     $("memberForm").onsubmit = async (event) => {
       event.preventDefault();
       await runForm(event.target, async () => {
@@ -2176,6 +2197,7 @@ async function runForm(form, action) {
 
 function render() {
   closeFloatingMenu();
+  accountUI.renderBar();
   if (!current.id && page !== "settings") {
     const section = titles[page] || "Dashboard";
     if (page === "dashboard") {
@@ -2235,6 +2257,7 @@ function render() {
       "#consultForm",
       "#savePolicy",
       "#visuraRemove",
+      "#orgLogoRemove",
       "#profileform button[type=submit]",
       "#profileform button:not([type])",
       "#profileform input",
@@ -2356,13 +2379,22 @@ window.addEventListener("beforeunload", (event) => {
   event.returnValue = "";
 });
 
+const accountUI = createAccountUI({api,esc,getCurrent:()=>current,getCredentials:()=>credentials,isManaged:()=>managed,canLeave,
+  onLogin:async user=>{credentials=user;await enterManaged();},
+  onProfile:user=>{credentials=user;accountUI.renderBar();},
+  onInvite:async()=>{orgs=await api("orgs");syncOrg();render();},
+  onSessionEnd:()=>{dirty=false;},go,toggleMenu:toggleFloatingMenu,closeMenu:closeFloatingMenu,
+  openBackup:()=>{const tools=$("content").querySelector(".technical-tools");if(tools){tools.open=true;tools.scrollIntoView({block:"start",behavior:"smooth"});}}
+});
 render();
 if (
   location.protocol !== "file:" &&
   !location.hostname.endsWith(".github.io")
 ) {
   try {
-    endpointAvailable = (await api("status")).available === true;
+    const status = await api("status");
+    endpointAvailable = status.accountEnabled === true;
+    accountUI.setStatus(status);
     if (endpointAvailable) {
       try {
         credentials = await api("me");
@@ -2373,3 +2405,5 @@ if (
     }
   } catch {}
 }
+
+accountUI.handleLink();
