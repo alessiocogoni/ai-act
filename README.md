@@ -65,3 +65,7 @@ La Dashboard mostra avanzamento operativo, screening, verifiche e attività. In 
 ## AIO Advisor — MVP incrementale
 
 Dalla Dashboard o dalla voce AIO Advisor si apre un workspace conversazionale con area operativa e contesto. La modalità guidata locale interpreta un insieme delimitato di richieste italiane (panoramica, priorità, registro, gap, proposta sistema e attività, policy, evidenze); non usa un LLM. Le bozze richiedono conferma; in modalità server occorre sincronizzare il workspace. La conversazione è volatile, isolata per organizzazione. La guida normativa e l’AI opzionale precedenti restano disponibili. Vedi [specifica MVP](docs/AIO-ACT-MVP.md). Completare test browser/server, revisione normativa e sicurezza prima dell’uso con dati reali.
+
+## Percorso guidato
+
+La Dashboard presenta sette tappe e una prossima azione consigliata dai dati registrati. Gli indicatori "Dati presenti" indicano soltanto milestone operative (profilo, schede, screening, controlli con motivazione, attività/formazione registrate e riferimenti attuali); non attestano completezza o conformità. Possibili pratiche vietate, attività scadute e riesami scaduti hanno precedenza. Le tappe restano sempre accessibili e non impongono nuovi adempimenti. I dettagli statistici sono espandibili. AIO Advisor resta disponibile. Nessun nuovo dato persistente viene introdotto.

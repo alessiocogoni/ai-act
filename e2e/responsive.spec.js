@@ -44,7 +44,10 @@ for(const [name,width,height] of sizes) {
     await noOverflow(page);
     await page.locator(".org-picker-trigger").click();
     await page.locator(".org-picker-menu").getByRole("button",{name:/Orienta Srl/}).click();
+    await expect(page.locator(".journey-hero")).toBeVisible();
+    await page.locator("#dashboardDetails > summary").click();
     await expect(page.locator("#content .priority-overview")).toBeVisible();
+    await page.locator("#dashboardDetails > summary").click();
     await noOverflow(page);
     await navigate(page,"risk");
     const role=page.locator('#assessment .screening-trigger').nth(0);

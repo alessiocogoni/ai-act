@@ -66,7 +66,7 @@ test("mobile local legacy consultations, explicit selection and persistence",asy
 test("local screening saves and reloads evidence",async({page})=>{
   await local(page);await page.goto("/");
   await selectOrg(page,/Orienta Srl/);
-  await page.getByRole("button",{name:"Apri registro",exact:true}).click();
+  await navigate(page,"systems");
   await page.getByRole("button",{name:"Valuta",exact:true}).click();
   await selectScreening(page,/Utilizzatore/,/Finalità dell’allegato III/);
   await page.getByLabel("Responsabile").fill("Referente di prova");
@@ -79,7 +79,7 @@ test("local screening saves and reloads evidence",async({page})=>{
   await page.getByRole("button",{name:"Salva valutazione nella scheda"}).click();
   await expect(page.locator("#assessmentNotice")).toContainText("Valutazione salvata");
   await page.reload();await selectOrg(page,/Orienta Srl/);
-  await page.getByRole("button",{name:"Apri registro",exact:true}).click();
+  await navigate(page,"systems");
   await page.getByRole("button",{name:"Valutazione salvata",exact:true}).click();
   await expect(page.getByLabel("Responsabile")).toHaveValue("Referente di prova");
   await expect(oversight).toBeChecked();

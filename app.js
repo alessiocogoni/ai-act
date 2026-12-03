@@ -2,6 +2,7 @@ import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, a
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
+import { journeyProgress } from "./journey.js?v=guided-20261203";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -237,16 +238,8 @@ function renderCore() {
     .forEach((b) => b.classList.toggle("active", b.dataset.page === page));
   let h = "<h1>" + titles[page] + "</h1>";
   if (page === "dashboard") {
-    let done = state.tasks.filter((x) => x.status === "Completata").length;
-    h += advisorDashboardHTML();
-    h +=
-      '<p class="muted">Monitora il tuo percorso di conformità.</p><div class="cards"><div class="card">Sistemi registrati<div class="metric">' +
-      state.systems.length +
-      '</div></div><div class="card">Attività aperte<div class="metric">' +
-      (state.tasks.length - done) +
-      '</div></div><div class="card">Attività completate<div class="metric">' +
-      done +
-      '</div></div></div>' + complianceOverview() + dashboardPriorities() + '';
+    h += guidedJourneyHTML() + advisorDashboardHTML() +
+      '<details class="card journey-details" id="dashboardDetails"><summary>Dettagli e indicatori operativi</summary><p class="muted">Consulta l’avanzamento delle verifiche e le scadenze quando ne hai bisogno.</p>'+complianceOverview()+dashboardPriorities()+'</details>';
   } else if (page === "systems" || page === "tasks") {
     h +=
       '<p class="muted">' +
@@ -257,7 +250,7 @@ function renderCore() {
       (page === "systems" ? "Es. ChatGPT" : "Es. Verifica privacy") +
       '" value="' +
       esc(filter) +
-      '"><button id="add">+ Nuovo elemento</button></div><div id="table">' +
+      '"><button id="add">'+(page==="systems"?"+ Nuovo sistema IA":"+ Nuova attività")+'</button></div><div id="table">' +
       table(page) +
       "</div></div>";
   } else if (page === "risk") {
@@ -499,7 +492,7 @@ function renderOrgPicker() {
     select.after(picker);
     select.hidden = true;
     document.addEventListener("click", (event) => {
-      if (!picker.contains(event.target) && !event.target.closest?.("#chooseWorkspace")) closePicker();
+      if (!picker.contains(event.target) && !event.target.closest?.("#chooseWorkspace, #journeyChoose")) closePicker();
     });
     picker.addEventListener("keydown", (event) => {
       if (event.key === "Escape") { closePicker(); picker.querySelector(".org-picker-trigger")?.focus(); }
@@ -1832,57 +1825,37 @@ function bindPolicyPreview() {
   };
   $("preparePolicy").after(editButton);
 }
-function guideDashboard() {
-  const guide = document.createElement("section");
-  guide.className = "card launch-guide";
-  guide.innerHTML =
-    '<h2>Il tuo percorso AI Act</h2><p>Il Regolamento (UE) 2024/1689 disciplina l’intelligenza artificiale. Individua il tuo ruolo: chi sviluppa o commercializza sistemi può essere un fornitore; chi li utilizza sotto la propria autorità può essere un deployer. Gli obblighi dipendono dal ruolo e dal sistema.</p><div class="launch-grid">' +
-    [
-      [
-        "1",
-        "Conosci la tua organizzazione",
-        "Definisci settore e referenti.",
-        "profile",
-      ],
-      [
-        "2",
-        "Identifica gli usi dell’IA",
-        "Censisci strumenti, finalità e rischio preliminare.",
-        "systems",
-      ],
-      [
-        "3",
-        "Verifica gli obblighi",
-        "Valuta il contesto d’uso e il tuo ruolo.",
-        "risk",
-      ],
-      [
-        "4",
-        "Organizza gli interventi",
-        "Verifica gli obblighi applicabili e pianifica le attività.",
-        "compliance",
-      ],
-      [
-        "5",
-        "Forma il personale",
-        "Sostieni l’alfabetizzazione IA in base a persone e contesto (art. 4).",
-        "training",
-      ],
-      ["6", "Documenta il percorso", "Prepara policy ed evidenze.", "docs"],
-    ]
-      .map(
-        ([n, t, d, p]) =>
-          '<button type="button" class="launch-step" data-step="' +
-          p +
-          '"><span class="step-top"><span class="step-icon" aria-hidden="true">' + ["<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" style=\"display:block\"><rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M7 9H5a2 2 0 0 0-2 2v10h18V11a2 2 0 0 0-2-2h-2M10 7h.01M14 7h.01M10 11h.01M14 11h.01M10 15h.01M14 15h.01M10 21v-3h4v3\"/></svg>","<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" style=\"display:block\"><rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"3\"/><path d=\"M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M8 15l2.5-6 2.5 6M9 13h3m3-4v6\"/></svg>","<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" style=\"display:block\"><path d=\"M12 3v18m-5 0h10M4 7l8-2 8 2M4 7l-3 7h6L4 7Zm16 0-3 7h6l-3-7ZM1 14a3 3 0 0 0 6 0m10 0a3 3 0 0 0 6 0\"/></svg>","<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" style=\"display:block\"><path d=\"m3 5 2 2 4-4M12 5h9M3 12l2 2 4-4m3 2h9M12 19h9\"/><circle cx=\"5\" cy=\"19\" r=\"2\"/></svg>","<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" style=\"display:block\"><path d=\"m2 9 10-5 10 5-10 5L2 9Zm4 2v6c3 3 9 3 12 0v-6m4-2v7\"/><circle cx=\"22\" cy=\"18\" r=\"1\"/></svg>","<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" style=\"display:block\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 12h8m-8 4h8\"/></svg>"][Number(n)-1] + '</span><span class="step-number">PASSO ' + n + ' / 6</span></span><strong>' + t + '</strong><span class="step-description">' + d + '</span><span class="step-link">Apri sezione →</span></button>',
-      )
-      .join("") +
-    '</div><p class="muted">Guida orientativa: la compilazione non certifica la conformità. <a href="https://eur-lex.europa.eu/eli/reg/2024/1689/oj?locale=it" target="_blank" rel="noopener noreferrer">Consulta il regolamento ufficiale</a>.</p>';
-  $("content").append(guide);
-  guide
-    .querySelectorAll("[data-step]")
-    .forEach((b) => (b.onclick = () => go(b.dataset.step)));
+function journeyButton(label,target,secondary=false){
+  return '<button type="button" class="'+(secondary?"secondary journey-secondary":"journey-primary")+'" data-journey-page="'+esc(target.page)+'" data-journey-system="'+esc(target.system||"")+'">'+esc(label)+'</button>';
 }
+function guidedJourneyHTML(){
+  const j=journeyProgress(current),step=j.next<0?null:j.steps[j.next];
+  return '<article class="card journey-hero"><div class="journey-eyebrow">IL TUO PERCORSO AI ACT</div><h2>Un passo alla volta, con chiarezza.</h2><p class="muted">Segui il percorso consigliato per '+esc(current.displayName||current.name)+'. Puoi aprire qualsiasi tappa, senza vincoli.</p><div class="journey-next'+(j.urgent?' journey-urgent':'')+'"><div><span class="journey-kicker">'+(j.urgent?'ATTENZIONE PRIORITARIA':step?'PROSSIMO PASSO · '+(j.next+1)+' DI '+j.steps.length:'RIESAME PERIODICO')+'</span><h3>'+esc(step?step.title:"Rivedi il percorso")+'</h3><p>'+esc(j.reason)+'</p>'+(step?'<small>'+esc(step.detail)+'</small>':'')+'</div>'+journeyButton(j.target.action,j.target)+'</div><div class="journey-list-heading"><h3>Le tue tappe</h3><small>'+j.readyCount+' / '+j.steps.length+' con dati operativi presenti</small></div><ol class="journey-list">'+j.steps.map((s,i)=>'<li><button type="button" class="journey-step'+(i===j.next?' is-next':'')+'" data-journey-page="'+esc(s.page)+'" data-journey-system="'+esc(s.system)+'" '+(i===j.next?'aria-current="step"':'')+'><span class="journey-number">'+String(i+1).padStart(2,"0")+'</span><span class="journey-step-copy"><strong>'+esc(s.title)+'</strong><small>'+esc(s.detail)+'</small></span><span class="journey-status'+(s.ready?' has-data':'')+'">'+esc(i===j.next?'Consigliata · '+s.status:s.status)+'</span><span class="journey-arrow" aria-hidden="true">›</span></button></li>').join("")+'</ol><p class="journey-disclaimer">Le tappe indicano solo dati e attività registrati, non una certificazione né una verifica completa degli obblighi.</p></article>';
+}
+function guideDashboard(){
+  if(current.id)return;
+  const guide=document.createElement("section");guide.className="card journey-welcome";
+  guide.innerHTML='<div class="journey-eyebrow">BENVENUTO IN AIO ACT</div><h2>Inizia dalla tua organizzazione</h2><p class="muted">Scegli lo spazio di lavoro per vedere il percorso personalizzato, registrare gli utilizzi dell’IA e capire quali verifiche affrontare.</p><div class="journey-actions"><button type="button" id="journeyChoose">Seleziona organizzazione</button>'+(!managed?'<button type="button" class="secondary" id="journeyCreate">Crea organizzazione</button>':'<button type="button" class="secondary" id="journeyManage">Gestisci organizzazioni</button>')+'</div><div class="journey-intro"><strong>01 · Conosci la tua organizzazione</strong><strong>02 · Registra e valuta gli usi IA</strong><strong>03 · Individua misure ed evidenze</strong></div><p class="journey-disclaimer">Nessuna organizzazione viene selezionata automaticamente. La guida non attesta la conformità legale.</p>';
+  $("content").append(guide);
+  $("journeyChoose").onclick=()=>{$("orgPicker")?.querySelector(".org-picker-trigger")?.focus();$("orgPicker")?.querySelector(".org-picker-trigger")?.click();};
+  if($("journeyCreate"))$("journeyCreate").onclick=()=>{$("orgSelect").value="new";$("orgSelect").onchange();};
+  if($("journeyManage"))$("journeyManage").onclick=()=>go("settings");
+}
+function mountJourneyNavigation(){
+  if(!current.id)return;
+  const root=$("content"),j=journeyProgress(current),index=j.steps.findIndex(s=>s.page===page||(page==="evidence"&&s.page==="docs"));
+  if(index>=0){
+    const s=j.steps[index],head=document.createElement("div");head.className="journey-page-strip";
+    head.innerHTML='<div><span class="journey-kicker">TAPPA '+(index+1)+' DI '+j.steps.length+'</span><strong>'+esc(s.title)+'</strong><small>'+esc(s.description)+'</small></div>'+journeyButton("Torna al percorso",{page:"dashboard"},true);
+    root.querySelector("h1")?.after(head);
+    const footer=document.createElement("div");footer.className="card journey-footer";
+    footer.innerHTML='<div><strong>Continua quando sei pronto</strong><p class="muted">Salva le modifiche prima di cambiare tappa. Puoi proseguire anche con verifiche ancora aperte.</p></div><div class="journey-actions">'+(index>0?journeyButton("← "+j.steps[index-1].title,j.steps[index-1],true):journeyButton("← Il mio percorso",{page:"dashboard"},true))+(index<j.steps.length-1?journeyButton(j.steps[index+1].title+" →",j.steps[index+1]):journeyButton("Rivedi il percorso",{page:"dashboard"}))+'</div>';
+    if(page==="docs")footer.innerHTML=footer.innerHTML.replace('</div><div class="journey-actions">','</div><div class="journey-actions">'+journeyButton("Apri archivio evidenze",{page:"evidence"},true));
+    root.append(footer);
+  }
+  root.querySelectorAll("[data-journey-page]").forEach(b=>b.onclick=()=>go(b.dataset.journeyPage,b.dataset.journeySystem||""));
+}
+
 function readLegacy() {
   try {
     const value = JSON.parse(localStorage.getItem("aio-act-v1"));
@@ -2508,6 +2481,7 @@ function render() {
   else renderCore();
   enhanceForms();
   if (page === "dashboard") guideDashboard();
+  mountJourneyNavigation();
   if (managed && current.role === "viewer") {
     for (const selector of [
       "#add",
@@ -2537,9 +2511,7 @@ function render() {
     }
   }
   document.querySelectorAll("nav button[data-page]").forEach((button) => {
-    const active =
-      button.dataset.page === page ||
-      (page === "systems" && button.dataset.page === "dashboard");
+    const active = button.dataset.page === page;
     button.classList.toggle("active", active);
     if (active) {
       button.setAttribute("aria-current", "page");

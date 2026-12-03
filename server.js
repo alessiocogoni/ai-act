@@ -51,6 +51,7 @@ const files = new Map(
     ["/account-ui.js", ["account-ui.js", "text/javascript; charset=utf-8"]],
     ["/risk.js", ["risk.js", "text/javascript; charset=utf-8"]],
     ["/advisor.js", ["advisor.js", "text/javascript; charset=utf-8"]],
+    ["/journey.js", ["journey.js", "text/javascript; charset=utf-8"]],
     ["/workspace.css", ["workspace.css", "text/css; charset=utf-8"]],
   ].map(([url, [file, type]]) => [
     url,
