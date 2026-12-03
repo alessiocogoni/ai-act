@@ -1,4 +1,4 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData } from "./risk.js?v=account-profile-20261201";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData } from "./risk.js?v=compliance-20261203";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 
@@ -145,6 +145,8 @@ const titles = {
   risk: "Screening AI Act",
   tasks: "Attività e scadenze",
   settings: "Impostazioni",
+  compliance: "Compliance e gap analysis",
+  evidence: "Archivio evidenze",
 };
 function go(p, system = "") {
   if (!Object.prototype.hasOwnProperty.call(titles, p)) return;
@@ -240,7 +242,7 @@ function renderCore() {
       (state.tasks.length - done) +
       '</div></div><div class="card">Attività completate<div class="metric">' +
       done +
-      '</div></div></div>' + dashboardPriorities() + '';
+      '</div></div></div>' + complianceOverview() + dashboardPriorities() + '';
   } else if (page === "systems" || page === "tasks") {
     h +=
       '<p class="muted">' +
@@ -360,7 +362,7 @@ function edit(x) {
           }[x?.risk] || x?.risk,
         ) +
         "</select></label>"
-      : '<label>Scadenza<small class="field-help">Scegli entro quando completare la verifica.</small><input type="date" name="date" required value="' +
+      : '<label>Responsabile<input name="owner" maxlength="150" value="'+esc(x?.owner)+'"></label><label>Scadenza<small class="field-help">Scegli entro quando completare la verifica.</small><input type="date" name="date" required value="' +
         esc(x?.date) +
         '"></label><label>Stato<select name="status" required>' +
         opts(["", "Da fare", "In corso", "Completata"], x?.status || "") +
@@ -1385,6 +1387,7 @@ const docGroups = {
     [
       ["name", "Attività"],
       ["date", "Scadenza"],
+      ["owner", "Responsabile"],
       ["status", "Stato"],
     ],
   ],
@@ -1482,6 +1485,128 @@ function policyTemplate() {
     ". Verificare le autorizzazioni.\n\n3. Protezione dei dati\nNon inserire dati personali o riservati senza autorizzazione e verifiche appropriate.\n\n4. Supervisione umana\nVerificare risultati, errori e limiti prima dell’utilizzo.\n\n5. Formazione e segnalazioni\nDefinire formazione, referente e modalità di segnalazione.\n\n6. Approvazione e revisione\nResponsabile, data e versione: da definire.\nBozza da verificare e approvare prima dell’adozione."
   );
 }
+
+function complianceOverview() {
+  const s = complianceSummary(state);
+  const metric = (n,l)=>'<div class="compliance-metric"><strong>'+esc(n)+'</strong><span>'+esc(l)+'</span></div>';
+  const bar = (label,n,total)=>'<div class="compliance-progress"><div><strong>'+esc(label)+'</strong><span>'+n+' / '+total+'</span></div><progress max="'+Math.max(total,1)+'" value="'+n+'"></progress></div>';
+  return '<article class="card compliance-overview"><div class="compliance-heading"><div><span class="compliance-eyebrow">AI GOVERNANCE</span><h2>Avanzamento del percorso</h2><p class="muted">Verifiche documentate, non percentuale di conformità legale.</p></div><strong class="compliance-score">'+(s.percent===null?'—':s.percent+'%')+'</strong></div>'+
+    '<div class="compliance-metrics">'+metric(s.open,"Controlli aperti")+metric(s.blocked,"Blocchi da approfondire")+metric(s.evidence,"Evidenze registrate")+metric(s.training,"Attività formative")+'</div>'+
+    bar("Screening salvati",s.screened,s.systems)+bar("Controlli verificati",s.verified,s.relevant)+bar("Attività completate",s.doneTasks,s.tasks)+
+    '<div class="compliance-actions"><button type="button" data-go="compliance">Apri matrice e gap</button><button type="button" class="secondary" data-go="evidence">Archivio evidenze</button><button type="button" class="secondary" data-go="docs">Fascicolo AI Act</button></div></article>';
+}
+const complianceReadonly = ()=>managed && current.role === "viewer";
+function saveComplianceChanges(changes) {
+  if (complianceReadonly()) return false;
+  const previous = Object.fromEntries(Object.keys(changes).map(k=>[k,state[k]]));
+  Object.assign(state,changes);
+  if (!validComplianceData(state) || new TextEncoder().encode(JSON.stringify(state)).length > 1024*1024) {
+    for(const k of Object.keys(previous)) { if(previous[k]===undefined) delete state[k]; else state[k]=previous[k]; }
+    alert("Dati non validi o limite del workspace di 1 MB superato. Conserva una copia e riduci i dati.");
+    return false;
+  }
+  if (!save()) {
+    for(const k of Object.keys(previous)) { if(previous[k]===undefined) delete state[k]; else state[k]=previous[k]; }
+    return false;
+  }
+  return true;
+}
+function renderCompliance() {
+  const rows = complianceMatrix(state), summary = complianceSummary(state), readonly = complianceReadonly();
+  const options = state.systems.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("");
+  $("content").innerHTML = '<h1>Compliance e gap analysis</h1><p class="muted">Matrice orientativa per sistema, ruolo e contesto. Conferma l’applicabilità caso per caso e verifica scadenze, deroghe e obblighi specifici. Non sostituisce una valutazione giuridica.</p>'+
+    complianceOverview()+
+    '<div class="card compliance-work"><h2>Matrice degli obblighi</h2><p class="muted">Le righe sono controlli da approfondire, non una determinazione automatica di obblighi applicabili. Una verifica richiede motivazione ed evidenza. Un nuovo screening richiede nuove verifiche.</p>'+
+    '<p><a href="'+esc(sources.law)+'" target="_blank" rel="noopener noreferrer">AI Act</a> · <a href="'+esc(sources.timeline)+'" target="_blank" rel="noopener noreferrer">Calendario UE</a></p>'+
+    '<div class="compliance-filters"><label>Sistema<select id="complianceSystem"><option value="">Tutti i sistemi</option>'+options+'</select></label><label>Visualizza<select id="complianceFilter"><option value="all">Tutti i controlli</option><option value="open">Gap aperti</option><option value="blocked">Blocchi</option><option value="verified">Verificati</option></select></label></div><p id="complianceNotice" role="status"></p><div id="complianceRows"></div></div>'+
+    '<div class="card"><h2>Gap analysis</h2><p>'+summary.open+' controlli aperti, '+summary.blocked+' blocchi da approfondire. Crea attività dal controllo, assegna responsabili e scadenze nel piano. La chiusura dell’attività non chiude automaticamente il controllo.</p><button type="button" data-go="tasks">Apri piano d’azione</button></div>';
+  const root = $("content");
+  root.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  const refresh = ()=>{
+    const sys=$("complianceSystem").value, filter=$("complianceFilter").value;
+    const visible=rows.filter(r=>(!sys||r.systemId===sys)&&(filter==="all"||(filter==="open"&&!["Verificata","Non applicabile"].includes(r.status))||(filter==="blocked"&&r.blocked)||(filter==="verified"&&r.status==="Verificata")));
+    $("complianceRows").innerHTML = visible.map(r=>{
+      const i=rows.indexOf(r);
+      const task=state.tasks.find(t=>t.complianceKey===r.key);
+      return '<article class="compliance-row"><div class="compliance-row-head"><div><small>'+esc(r.systemName)+' · '+esc(r.article)+'</small><h3>'+esc(r.label)+'</h3></div><span class="compliance-status" data-status="'+esc(r.blocked?'Blocco':r.status)+'">'+esc(r.blocked?'Blocco da approfondire':r.status)+'</span></div><p>'+esc(r.action)+'</p><p class="muted">'+esc(r.applicability)+' · Priorità '+esc(r.priority)+' · '+r.evidenceCount+' evidenze'+(r.review?' · Riesame '+esc(r.review):'')+'</p>'+
+      (r.screeningReference?'<p class="muted">Riferimento dello screening: '+esc(r.screeningReference)+'</p>':'')+
+      (readonly?'<p>Responsabile: '+esc(r.owner||'—')+' · '+esc(r.date||'—')+'</p><p>'+esc(r.reason)+'</p>':
+      '<form class="compliance-check" data-check="'+i+'"><div class="compliance-fields"><label>Esito<select name="status">'+complianceStatuses.filter(s=>!r.blocked||!["Verificata","Non applicabile"].includes(s)).map(s=>'<option'+(s===r.status?' selected':'')+'>'+esc(s)+'</option>').join("")+'</select></label><label>Responsabile<input name="owner" maxlength="150" value="'+esc(r.owner)+'"></label><label>Scadenza interna<input type="date" name="date" value="'+esc(r.date)+'"></label></div><label>Motivazione / azione da svolgere<textarea name="reason" maxlength="2000" rows="2">'+esc(r.reason)+'</textarea></label><div class="compliance-actions"><button type="submit" class="secondary">Salva verifica</button><button type="button" class="secondary" data-evidence="'+i+'">Aggiungi evidenza</button><button type="button" data-gap="'+i+'" '+(task?'disabled':'')+'>'+(task?'Attività già creata':'Crea attività dal gap')+'</button></div></form>')+
+      '</article>';
+    }).join("") || '<p class="muted">Nessun controllo in questa vista. Censisci un sistema nel Registro IA e salva lo screening.</p>';
+    $("complianceRows").querySelectorAll("[data-check]").forEach(form=>form.onsubmit=e=>{
+      e.preventDefault(); if(complianceReadonly())return;
+      const row=rows[Number(form.dataset.check)], data=Object.fromEntries(new FormData(form));
+      if(!row)return;
+      if(["Verificata","Non applicabile"].includes(data.status) && (!data.reason.trim() || !data.owner.trim() || (data.status==="Verificata"&&!row.evidenceCount))) {
+        $("complianceNotice").textContent="Indica responsabile, motivazione ed evidenza (per una verifica completata).";return;
+      }
+      if(row.blocked&&["Verificata","Non applicabile"].includes(data.status))return;
+      const record={key:row.key,status:data.status,owner:data.owner.trim(),date:data.date,reason:data.reason.trim()};
+      if(saveComplianceChanges({complianceChecks:[...(state.complianceChecks||[]).filter(x=>x.key!==row.key),record]})) {
+        const previousSystem=$("complianceSystem").value,previousFilter=$("complianceFilter").value;
+        render(); $("complianceSystem").value=previousSystem;$("complianceFilter").value=previousFilter;$("complianceFilter").dispatchEvent(new Event("change"));
+        $("complianceNotice").textContent=managed?"Verifica pronta per la sincronizzazione sul server.":"Verifica salvata.";
+      }
+    });
+    $("complianceRows").querySelectorAll("[data-gap]").forEach(b=>b.onclick=()=>{
+      if(complianceReadonly())return;const row=rows[Number(b.dataset.gap)];if(!row||state.tasks.some(t=>t.complianceKey===row.key))return;
+      const form=b.closest("form"); const owner=form.elements.owner.value.trim();const date=form.elements.date.value;
+      if(!owner||!date){$("complianceNotice").textContent="Indica responsabile e scadenza interna prima di creare l’attività.";return;}
+      const task={id:crypto.randomUUID(),name:(row.systemName+" · "+row.label).slice(0,150),owner,date,status:"Da fare",complianceKey:row.key,note:row.action};
+      if(saveComplianceChanges({tasks:[...state.tasks,task]})){b.disabled=true;b.textContent="Attività già creata";$("complianceNotice").textContent="Attività aggiunta al piano d’azione.";}
+    });
+    $("complianceRows").querySelectorAll("[data-evidence]").forEach(b=>b.onclick=()=>{
+      const row=rows[Number(b.dataset.evidence)];if(!row)return;go("evidence");if($("evidenceForm")){$("evidenceForm").elements.key.value=row.key;$("evidenceForm").elements.title.focus();}
+    });
+  };
+  $("complianceSystem").onchange=refresh;$("complianceFilter").onchange=refresh;refresh();
+}
+function renderComplianceEvidence() {
+  const rows=complianceMatrix(state), items=state.complianceEvidence||[], readonly=complianceReadonly();
+  $("content").innerHTML='<h1>Archivio evidenze</h1><p class="muted">Cataloga riferimenti documentali collegati ai controlli. Non caricare dati personali o segreti nei riferimenti. I file originali restano nel tuo archivio autorizzato.</p>'+
+    (readonly?'':'<div class="card compliance-work"><h2>Nuova evidenza</h2><form id="evidenceForm"><label>Controllo<select name="key" required><option value="">Seleziona controllo</option>'+rows.map(r=>'<option value="'+esc(r.key)+'">'+esc(r.systemName+' · '+r.label)+'</option>').join("")+'</select></label><div class="compliance-fields"><label>Titolo<input name="title" maxlength="150" required placeholder="Es. Verbale di formazione"></label><label>Data<input name="date" type="date" required></label></div><label>Riferimento documento<input name="reference" maxlength="2000" required placeholder="Es. ID documento, percorso interno o URL"></label><label>Note<textarea name="note" maxlength="2000" rows="3"></textarea></label><button type="submit">Registra evidenza</button></form></div>')+
+    '<div class="card"><h2>Evidenze registrate</h2><p id="evidenceNotice" role="status"></p><div class="compliance-evidence-list">'+items.map((e,i)=>{
+      const row=rows.find(r=>r.key===e.key);
+      return '<article class="compliance-row"><div class="compliance-row-head"><div><small>'+esc(row?row.systemName+' · '+row.label:'Controllo storico o non più presente')+'</small><h3>'+esc(e.title)+'</h3></div><span class="pill">'+esc(e.date)+'</span></div><p>Riferimento: '+esc(e.reference)+'</p><p class="muted">'+esc(e.note)+'</p>'+(!readonly?'<button class="secondary" type="button" data-remove-evidence="'+i+'">Rimuovi evidenza</button>':'')+'</article>';
+    }).join("")+'</div>'+(!items.length?'<p class="muted">Nessuna evidenza registrata.</p>':'')+'</div>';
+  if($("evidenceForm")) $("evidenceForm").onsubmit=e=>{
+    e.preventDefault(); if(complianceReadonly())return;
+    const d=Object.fromEntries(new FormData(e.target));if(!rows.some(r=>r.key===d.key)||!d.title.trim()||!d.reference.trim())return;
+    const entry={id:crypto.randomUUID(),key:d.key,title:d.title.trim(),reference:d.reference.trim(),date:d.date,note:d.note.trim()};
+    if(saveComplianceChanges({complianceEvidence:[...items,entry]})){render();$("evidenceNotice").textContent="Evidenza registrata.";}
+  };
+  document.querySelectorAll("[data-remove-evidence]").forEach(b=>b.onclick=()=>{
+    if(complianceReadonly()||!confirm("Rimuovere questo riferimento? Le verifiche senza evidenze torneranno da verificare."))return;
+    const item=items[Number(b.dataset.removeEvidence)];if(!item)return;
+    const remaining=items.filter(x=>x.id!==item.id);
+    const checks=(state.complianceChecks||[]).map(x=>x.key===item.key&&x.status==="Verificata"&&!remaining.some(e=>e.key===x.key)?{...x,status:"Da verificare"}:x);
+    if(saveComplianceChanges({complianceEvidence:remaining,complianceChecks:checks}))render();
+  });
+}
+function exportComplianceDossier() {
+  const w=window.open("","_blank");
+  if(!w){$("docNotice").textContent="Consenti le finestre popup per esportare il fascicolo.";return;}
+  w.opener=null;
+  const rows=complianceMatrix(state), summary=complianceSummary(state), items=state.complianceEvidence||[];
+  const table=(headers,records)=>'<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+(records.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")||'<tr><td colspan="'+headers.length+'">Nessun dato registrato</td></tr>')+'</tbody></table>';
+  const group=k=>table(docGroups[k][2].map(c=>c[1]),(state[k]||[]).map(x=>docGroups[k][2].map(c=>exportValue(x,c[0]))));
+  const profile=[["Ragione sociale",current.name],["Settore",current.sector],["Referente",current.contact],...orgProfileFields.map(([key,label])=>[label,current[key]]),["Visura camerale",current.visura]];
+  const section=(title,body)=>'<h2>'+esc(title)+'</h2>'+body;
+  const body=section("1. Identità dell’organizzazione",table(["Campo","Valore"],profile))+
+    section("2. Stato del percorso",'<p>Screening: '+summary.screened+'/'+summary.systems+' · Controlli verificati: '+summary.verified+'/'+summary.relevant+' · Gap aperti: '+summary.open+' · Blocchi: '+summary.blocked+'</p>')+
+    section("3. Registro IA e screening",group("systems"))+
+    section("4. Matrice degli obblighi e gap analysis",table(["Sistema / controllo","Articolo / applicabilità","Stato","Responsabile / scadenza","Motivazione / evidenze"],rows.map(r=>[r.systemName+" · "+r.label,r.article+" · "+r.applicability,r.blocked?"Blocco da approfondire":r.status,r.owner+" · "+r.date,r.reason+" · "+r.evidenceCount+" riferimenti"])))+
+    section("5. Piano d’azione",group("tasks"))+
+    section("6. Registro formazione",group("training"))+
+    section("7. Policy interna",'<p class="pre">'+esc(state.policyDraft||policyTemplate())+'</p>')+
+    section("8. Archivio evidenze",table(["Controllo","Titolo / data","Riferimento","Note"],items.map(e=>{const r=rows.find(x=>x.key===e.key);return [r?r.systemName+" · "+r.label:"Storico / non presente",e.title+" · "+e.date,e.reference,e.note]})))+
+    section("9. Monitoraggio e riesame",table(["Sistema","Responsabile","Data riesame"],state.systems.map(s=>[s.name,s.assessment?.owner,s.assessment?.review])))+
+    section("10. Fonti e limiti",'<p>Regolamento (UE) 2024/1689 e modifiche. Verificare condizioni, eccezioni, date e ruolo. Il fascicolo rappresenta le informazioni registrate e non certifica la conformità.</p><p>'+esc(sources.law)+'<br>'+esc(sources.timeline)+'</p>');
+  w.document.write('<!doctype html><html lang="it"><meta charset="utf-8"><title>Fascicolo AI Act</title><style>body{font:12px system-ui;color:#30264C;padding:20px}h1{font-size:28px}h2{font-size:17px;margin-top:24px;break-after:avoid}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #E5DDF5;padding:7px;text-align:left;overflow-wrap:anywhere;vertical-align:top}th{background:#F2ECFA}tr{break-inside:avoid}thead{display:table-header-group}.pre{white-space:pre-wrap;overflow-wrap:anywhere}@page{size:A4 landscape;margin:12mm}@media print{body{padding:0}}</style>'+printOrganizationLogo()+'<h1>Fascicolo AI Act</h1><p>'+esc(current.name)+' · '+esc(new Date().toLocaleDateString("it-IT"))+'</p><p>Report operativo — non certificazione di conformità.</p>'+body+'</html>');
+  w.document.close();w.focus();w.print();
+}
+
 function renderDocuments() {
   const icon = '<span class="doc-icon" aria-hidden="true">▤</span>';
   const card = (k) =>
@@ -1501,6 +1626,7 @@ function renderDocuments() {
     card("systems") +
     card("tasks") +
     card("training") +
+    '<article class="card doc-card"><span class="doc-icon" aria-hidden="true">▤</span><h2>Fascicolo AI Act</h2><p class="muted">Anagrafica, sistemi, obblighi, gap, piano, formazione, policy ed evidenze.</p><div class="doc-actions"><button type="button" id="exportComplianceDossier">Stampa / salva PDF</button></div></article>' +
     '<article class="card doc-card">' +
     icon +
     '<h2>Policy interna sull’uso dell’IA</h2><p class="muted">Modello modificabile per strumenti, dati, verifiche e segnalazioni.</p><div class="doc-actions"><button id="preparePolicy" class="secondary">Prepara bozza</button><button id="exportPolicy" class="secondary">↓ Esporta bozza PDF</button></div></article></div><p id="docNotice" role="status"></p><div id="policyArea" hidden class="card"><h2>Bozza modificabile</h2><textarea id="policyText" rows="17" aria-label="Testo della policy"></textarea><div class="doc-actions"><button id="savePolicy">Salva bozza</button><button class="secondary" id="closePolicy">Chiudi</button></div></div><article class="card doc-sources"><h2>Fonti normative</h2><p class="muted">Verifica la versione applicabile alla data della valutazione.</p><div class="source-grid"><a class="source-card" target="_blank" rel="noopener noreferrer" href="https://eur-lex.europa.eu/eli/reg/2024/1689/oj?locale=it"><div class="source-art eu-art" aria-hidden="true">✦ EU ✦</div><div class="source-body"><small>GAZZETTA UFFICIALE UE</small><h3>Regolamento (UE) 2024/1689</h3><p>Il testo ufficiale dell’AI Act.</p><strong>Consulta il regolamento →</strong></div></a><a class="source-card" target="_blank" rel="noopener noreferrer" href="https://eur-lex.europa.eu/legal-content/IT/TXT/?uri=CELEX:32024R1689"><div class="source-art law-art" aria-hidden="true">§</div><div class="source-body"><small>EUR-LEX</small><h3>Testo e modifiche</h3><p>Consulta le informazioni legislative e le versioni disponibili.</p><strong>Apri EUR-Lex →</strong></div></a><a class="source-card" target="_blank" rel="noopener noreferrer" href="https://digital-strategy.ec.europa.eu/it/policies/regulatory-framework-ai"><div class="source-art guide-art" aria-hidden="true">◎</div><div class="source-body"><small>COMMISSIONE EUROPEA</small><h3>Guida all’AI Act</h3><p>Informazioni sull’applicazione del regolamento.</p><strong>Consulta la guida →</strong></div></a></div></article>';
@@ -1510,6 +1636,7 @@ function renderDocuments() {
   document
     .querySelectorAll("[data-pdf]")
     .forEach((b) => (b.onclick = () => exportPDF(b.dataset.pdf)));
+  $("exportComplianceDossier").onclick = exportComplianceDossier;
   $("savePolicy").onclick = () => {
     if (managed && current.role === "viewer") return;
     const old = state.policyDraft;
@@ -1630,7 +1757,7 @@ function guideDashboard() {
         "4",
         "Organizza gli interventi",
         "Verifica gli obblighi applicabili e pianifica le attività.",
-        "tasks",
+        "compliance",
       ],
       [
         "5",
@@ -2268,6 +2395,8 @@ function render() {
   }
   $("copilot").hidden = !current.id;
   if (page === "settings") renderSettings();
+  else if (page === "compliance") renderCompliance();
+  else if (page === "evidence") renderComplianceEvidence();
   else if (page === "docs") {
     renderDocuments();
     bindPolicyPreview();

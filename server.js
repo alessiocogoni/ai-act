@@ -10,7 +10,7 @@ import {
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
-import { sources } from "./risk.js";
+import { sources, validComplianceData } from "./risk.js";
 import { createAccountService } from "./account-service.js";
 
 const derive = promisify(scrypt);
@@ -119,6 +119,7 @@ function normalizeWorkspace(value, id) {
     !value.data ||
     !Array.isArray(value.data.systems) ||
     !Array.isArray(value.data.tasks) ||
+    !validComplianceData(value.data) ||
     Buffer.byteLength(JSON.stringify(value.data)) > 1024 * 1024
   )
     throw error(400, "Dati del workspace non validi.");

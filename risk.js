@@ -219,6 +219,7 @@ export function validateWorkspaceBackup(value) {
       value.name.trim().length > 150 || !record(value.data) ||
       !Array.isArray(value.data.systems) || !Array.isArray(value.data.tasks)) fail();
   const data = value.data;
+  if (!validComplianceData(data)) fail();
   for (const key of ["systems","tasks","training","consultations","interviews","survey","docs"]) {
     if (data[key] === undefined) continue;
     if (!Array.isArray(data[key]) || data[key].some(row => !record(row))) fail();
@@ -274,4 +275,85 @@ export function validLogoData(value) {
     const bytes=atob(match[2]);if(bytes.length>2*1024*1024)return false;
     return match[1]==="png"?bytes.startsWith("\x89PNG\r\n\x1a\n"):match[1]==="jpeg"?bytes.startsWith("\xff\xd8\xff"):bytes.startsWith("RIFF")&&bytes.slice(8,12)==="WEBP";
   }catch{return false;}
+}
+
+/* Orientative AI Act control matrix. A verified control is not a legal attestation. */
+export const complianceStatuses = ["Da verificare","Da adeguare","In corso","Verificata","Non applicabile"];
+const control = (id, article, label, action, applicability = "Da confermare", priority = "Normale") => ({id,article,label,action,applicability,priority});
+export function complianceMatrix(workspace) {
+  const rows = [];
+  const checks = Array.isArray(workspace?.complianceChecks) ? workspace.complianceChecks : [];
+  const evidence = Array.isArray(workspace?.complianceEvidence) ? workspace.complianceEvidence : [];
+  const systems = Array.isArray(workspace?.systems) ? workspace.systems : [];
+  for (const system of systems) {
+    if (!system || typeof system.id !== "string") continue;
+    const a = system.assessment;
+    const assessed = Boolean(a?.date && assess(a));
+    const role = assessed ? a.role : "unknown";
+    const scenario = assessed ? a.scenario : "unscreened";
+    // Bind records to the purpose, classification and assessment revision.
+    const context = JSON.stringify([system.id,system.purpose || "",scenario,role,Boolean(a?.transparency),assessed ? a.date : ""]);
+    const controls = [control("scope","Artt. 2, 3, 6, 25","Perimetro, ruolo e classificazione","Documentare finalità, ruolo, rischio e motivazione; verificare eccezioni.","Verifica preliminare","Alta")];
+    if (assessed && scenario === "prohibited") {
+      controls.push(control("prohibition","Art. 5","Possibile pratica vietata","Sospendere l’utilizzo se necessario e accertare divieto o eccezioni con un professionista.","Verifica urgente","Critica"));
+    }
+    if (!assessed || role === "unknown") controls.push(control("role","Artt. 3, 25","Ruolo da chiarire","Accertare se l’organizzazione è fornitore, deployer o altro operatore.","Da chiarire","Alta"));
+    controls.push(control("literacy","Art. 4","Alfabetizzazione IA","Individuare destinatari e misure proporzionate; documentare la formazione.","Per fornitori e deployer","Alta"));
+    if (assessed && ["annex1","annex3"].includes(scenario)) {
+      controls.push(control("classification","Art. 6","Classificazione alto rischio","Verificare finalità, condizioni, eccezioni e disposizioni transitorie.","Possibile alto rischio","Alta"));
+      if (role !== "deployer") controls.push(
+        control("risk","Artt. 9–10","Gestione rischi e dati","Verificare gestione del rischio e governance dei dati.","Fornitore, se alto rischio","Alta"),
+        control("technical","Artt. 11–15","Requisiti tecnici","Verificare documentazione, log, istruzioni, supervisione, accuratezza e sicurezza.","Fornitore, se alto rischio","Alta"),
+        control("quality","Artt. 16–21","Sistema qualità e obblighi del fornitore","Verificare qualità, conservazione, azioni correttive e cooperazione.","Fornitore, se alto rischio","Alta"),
+        control("conformity","Artt. 43, 47–49","Valutazione di conformità","Verificare procedura applicabile, dichiarazione UE, marcatura CE e registrazione.","Fornitore, se alto rischio","Alta"),
+        control("monitoring","Artt. 72–73","Monitoraggio e incidenti","Predisporre monitoraggio successivo alla commercializzazione e gestione incidenti.","Fornitore, se alto rischio","Alta"));
+      if (role !== "provider") controls.push(
+        control("oversight","Art. 26","Uso e supervisione umana","Seguire istruzioni, assegnare supervisori competenti, verificare dati in ingresso e monitorare.","Deployer, se alto rischio","Alta"),
+        control("logs","Art. 26","Log, segnalazioni e informazioni","Verificare conservazione dei log disponibili, incidenti, informazioni ai lavoratori e altri obblighi pertinenti.","Deployer, se alto rischio","Alta"),
+        control("impact","Artt. 26–27","Valutazioni d’impatto","Verificare se occorrono DPIA e valutazione dei diritti fondamentali; non sono richieste a tutti.","Condizionale","Alta"));
+    }
+    if (assessed && (scenario === "transparency" || a.transparency)) {
+      if (role !== "deployer") controls.push(
+        control("interaction","Art. 50(1)","Informazione sull’interazione con IA","Verificare informazione delle persone e relative eccezioni.","Fornitore, se pertinente"),
+        control("marking","Art. 50(2)","Marcatura dei contenuti sintetici","Verificare marcatura leggibile da macchina ed eccezioni.","Fornitore, se pertinente"));
+      if (role !== "provider") controls.push(
+        control("disclosure","Art. 50(3–4)","Divulgazione dei contenuti e altri casi","Verificare deepfake, testi di interesse pubblico, riconoscimento delle emozioni e categorizzazione biometrica.","Deployer, se pertinente"));
+    }
+    controls.push(control("governance","Buona pratica","Governance, policy e riesame","Definire regole interne, responsabili, documenti e riesame periodico.","Buona pratica gestionale"));
+    for (const c of controls) {
+      const key = JSON.stringify([context,c.id]);
+      const record = checks.find(x=>x?.key === key);
+      const linked = evidence.filter(x=>x?.key === key);
+      let status = complianceStatuses.includes(record?.status) ? record.status : "Da verificare";
+      if (["Verificata","Non applicabile"].includes(status) && (!record?.reason?.trim() || (status === "Verificata" && !linked.length))) status = "Da verificare";
+      // Unresolved screening and prohibited practices always remain visible as blockers.
+      const blocked = (!assessed && c.id === "scope") || (role === "unknown" && c.id === "role") || c.id === "prohibition";
+      if (blocked && ["Verificata","Non applicabile"].includes(status)) status = "Da verificare";
+      rows.push({...c,key,systemId:system.id,systemName:system.name || "Sistema senza nome",role,scenario,status,blocked,
+        owner:record?.owner || a?.owner || "",date:record?.date || "",reason:record?.reason || "",evidenceCount:linked.length,
+        review:a?.review || "",screeningReference:a?.evidence?.[c.id]?.reference || ""});
+    }
+  }
+  return rows;
+}
+export function complianceSummary(workspace) {
+  const rows = complianceMatrix(workspace);
+  const relevant = rows.filter(r=>r.status !== "Non applicabile");
+  const verified = relevant.filter(r=>r.status === "Verificata").length;
+  return {total:rows.length,relevant:relevant.length,verified,excluded:rows.length-relevant.length,
+    open:relevant.length-verified,blocked:rows.filter(r=>r.blocked).length,
+    percent:relevant.length ? Math.round(100*verified/relevant.length) : null,
+    systems:(workspace?.systems || []).length,screened:(workspace?.systems || []).filter(s=>s?.assessment?.date && assess(s.assessment)).length,
+    tasks:(workspace?.tasks || []).length,doneTasks:(workspace?.tasks || []).filter(t=>t?.status === "Completata").length,
+    training:(workspace?.training || []).length,evidence:(workspace?.complianceEvidence || []).length};
+}
+export function validComplianceData(data) {
+  if (!data || typeof data !== "object") return false;
+  const text = (v,max) => typeof v === "string" && v.length <= max;
+  const rows = (name,check) => data[name] === undefined || (Array.isArray(data[name]) && data[name].length <= 1500 && data[name].every(x=>x && typeof x === "object" && !Array.isArray(x) && check(x)));
+  const unique = (name,key) => !data[name] || new Set(data[name].map(x=>x[key])).size === data[name].length;
+  return rows("complianceChecks",x=>text(x.key,5000) && complianceStatuses.includes(x.status) && text(x.owner,150) && text(x.date,10) && text(x.reason,2000)) &&
+    unique("complianceChecks","key") &&
+    rows("complianceEvidence",x=>text(x.id,100) && text(x.key,5000) && text(x.title,150) && x.title.trim() && text(x.reference,2000) && x.reference.trim() && text(x.date,10) && text(x.note,2000)) &&
+    unique("complianceEvidence","id");
 }

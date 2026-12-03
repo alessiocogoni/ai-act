@@ -445,3 +445,19 @@ main,#content{background:transparent!important}
 .backup-file-picker small{display:block;margin-top:8px;font-size:12px;line-height:1.5}
 #restoreLocal .org-logo-upload:disabled{opacity:.55;cursor:not-allowed}
 #localDataNotice:empty{display:none}
+
+/* Compliance workspace */
+.compliance-overview{margin:20px 0}.compliance-heading,.compliance-row-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.compliance-heading h2,.compliance-row h3{margin:5px 0}.compliance-heading p{margin:4px 0}.compliance-eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;color:#66509E}
+.compliance-score{font-size:42px;font-weight:750;color:#66509E;line-height:1.2}.compliance-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.compliance-metric{display:grid;gap:5px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--soft-gradient)}.compliance-metric strong{font-size:25px;color:#514080}.compliance-metric span{font-size:12px;color:var(--muted)}
+.compliance-progress{margin:12px 0}.compliance-progress>div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.compliance-progress progress{display:block;width:100%;height:8px;margin-top:8px;border:0;border-radius:20px;overflow:hidden;accent-color:#8063BE}.compliance-progress progress::-webkit-progress-bar{background:#EDE5FA}.compliance-progress progress::-webkit-progress-value{background:#8063BE}
+.compliance-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.compliance-actions button{max-width:100%;white-space:normal}
+.compliance-work{margin:18px 0}.compliance-filters,.compliance-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.compliance-filters{grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0}
+.compliance-work label{min-width:0;font-size:13px;font-weight:600}.compliance-work :is(input,textarea,select){width:100%;min-width:0;padding:10px;font-weight:400}.compliance-work textarea{resize:vertical}
+.compliance-row{padding:18px;border:1px solid var(--line);border-radius:14px;margin:12px 0;background:#FCFBFE;overflow-wrap:anywhere}.compliance-row p{margin:8px 0}.compliance-row-head small{color:#66509E;font-size:12px;font-weight:650}.compliance-row h3{font-size:17px}
+.compliance-status{font-size:12px;font-weight:650;padding:6px 10px;border-radius:20px;background:#EDE5FA;color:#514080}.compliance-status[data-status="Blocco"],.compliance-status[data-status="Da adeguare"]{background:#FCE3E7;color:#9e1233}.compliance-status[data-status="Verificata"]{background:#E0F5E9;color:#17603D}.compliance-status[data-status="Non applicabile"]{background:#EEEAF2;color:#6D6582}
+.compliance-check,#evidenceForm{display:grid;gap:12px;margin-top:14px}.compliance-check .compliance-actions{margin-top:0}.compliance-check button:disabled{opacity:.55;cursor:not-allowed}
+#complianceNotice,#evidenceNotice{color:#66509E;font-size:13px;overflow-wrap:anywhere}#complianceNotice:empty,#evidenceNotice:empty{display:none}
+@media(max-width:900px){.compliance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.compliance-fields,.compliance-filters{grid-template-columns:minmax(0,1fr)}.compliance-row{padding:13px}.compliance-score{font-size:34px}}
