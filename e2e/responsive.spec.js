@@ -76,6 +76,9 @@ for(const [name,width,height] of sizes) {
       await noOverflow(page);
     }
     await page.locator("#copilot").click();
+    await expect(page.locator("#advisorForm")).toBeVisible();
+    await noOverflow(page);
+    await page.getByRole("button",{name:"Guida normativa e AI opzionale"}).click();
     await page.locator("#homechat [name=message]").fill("Cos’è l’AI Act?");
     await page.locator("#homechat button").click();
     await expect(page.locator("#messages .bubble").last()).not.toBeEmpty();

@@ -1,6 +1,7 @@
 import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=compliance-pdf-20261203";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
+import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -123,6 +124,7 @@ document.addEventListener("close", event => {
 let state;
 let guideContext = { org: "", topic: "" };
 let guideBusy = false;
+let advisorSession = {org:null,messages:[],reply:null,topic:""};
 let managed = false;
 let dirty = false;
 let page = "dashboard",
@@ -141,6 +143,7 @@ const save = () => {
 };
 const titles = {
   dashboard: "Dashboard",
+  advisor: "AIO Advisor",
   systems: "Registro sistemi AI",
   risk: "Screening AI Act",
   tasks: "Attività e scadenze",
@@ -235,6 +238,7 @@ function renderCore() {
   let h = "<h1>" + titles[page] + "</h1>";
   if (page === "dashboard") {
     let done = state.tasks.filter((x) => x.status === "Completata").length;
+    h += advisorDashboardHTML();
     h +=
       '<p class="muted">Monitora il tuo percorso di conformità.</p><div class="cards"><div class="card">Sistemi registrati<div class="metric">' +
       state.systems.length +
@@ -266,6 +270,8 @@ function renderCore() {
   document
     .querySelectorAll("[data-go]")
     .forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  if ($("advisorDashboardForm")) $("advisorDashboardForm").onsubmit=e=>{e.preventDefault();const q=e.target.elements.question.value.trim();if(q)openAdvisor(q);};
+  document.querySelectorAll("[data-advisor-prompt]").forEach(b=>b.onclick=()=>openAdvisor(b.dataset.advisorPrompt));
   if ($("add")) {
     $("add").onclick = () => edit();
     $("filter").oninput = (e) => {
@@ -390,7 +396,7 @@ $("editForm").onsubmit = (e) => {
   render();
 };
 $("copilot").onclick = () => {
-  go("home");
+  go("advisor");
   $("chat").hidden = true;
 };
 $("closechat").onclick = () => ($("chat").hidden = true);
@@ -469,6 +475,7 @@ const persist = () => {
   try { localStorage.setItem("aio-current", current.id); } catch {}
 };
 function syncOrg() {
+  resetAdvisorContext();
   $("orgSelect").innerHTML =
     '<option value="">Seleziona organizzazione</option>' + orgs
       .map(
@@ -1486,6 +1493,78 @@ function policyTemplate() {
   );
 }
 
+
+function resetAdvisorContext(){
+  if(advisorSession.org!==current)advisorSession={org:current,messages:[],reply:null,topic:""};
+}
+const advisorIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2zM5 2v5M2.5 4.5h5"/></svg>';
+function advisorPromptButtons(){
+  return '<div class="advisor-prompts">'+[["Come siamo messi?","Come siamo messi rispetto all’AI Act?"],["Censisci un sistema","Registra un nuovo sistema IA"],["Priorità operative","Mostrami le priorità di oggi"],["Controlli da completare","Mostra i gap aperti"]].map(([label,q])=>'<button type="button" class="secondary" data-advisor-prompt="'+esc(q)+'">'+esc(label)+'</button>').join("")+'</div>';
+}
+function advisorDashboardHTML(){
+  const {summary:s,priorities:p}=advisorContext(state);
+  return '<article class="card advisor-hero"><div class="advisor-hero-kicker"><span class="advisor-emblem">'+advisorIcon+'</span><span>AIO ADVISOR</span><small>Modalità guidata locale</small></div><h2>Come posso aiutarti oggi?</h2><p>Nel workspace di '+esc(current.displayName||current.name)+' risultano '+s.systems+' sistemi e '+s.open+' controlli aperti. '+(p.screenings.length?p.screenings.length+' screening da completare.':'Verifica la completezza del registro.')+'</p><form id="advisorDashboardForm" class="advisor-composer"><label class="advisor-sr-only" for="advisorDashboardQuestion">Richiesta ad AIO Advisor</label><textarea id="advisorDashboardQuestion" name="question" maxlength="1500" rows="2" placeholder="Es. Registra un sistema IA ChatGPT per preparare email" required></textarea><div><small class="muted">Nessun invio a provider AI in questa modalità</small><button type="submit">Invia ↑</button></div></form>'+advisorPromptButtons()+'</article>';
+}
+function openAdvisor(q){resetAdvisorContext();if(q)submitAdvisor(q,false);go("advisor");}
+function submitAdvisor(question,refresh=true){
+  resetAdvisorContext();if(!current.id)return;
+  const q=String(question||"").trim().slice(0,1500);if(!q)return;
+  const result=advisorResponse(q,state,advisorSession.topic);
+  advisorSession.messages=[...advisorSession.messages,{role:"user",text:q},{role:"assistant",text:result.text}].slice(-30);
+  advisorSession.reply=result;advisorSession.topic=result.topic||"";
+  if(refresh)renderAdvisor();
+}
+function renderAdvisor(){
+  resetAdvisorContext();
+  const data=advisorContext(state),s=data.summary,r=advisorSession.reply,readonly=complianceReadonly();
+  const route=(label,page,system="")=>'<button type="button" class="secondary" data-advisor-page="'+esc(page)+'" data-advisor-system="'+esc(system)+'">'+esc(label)+'</button>';
+  const list=(items,fn)=>items.length?'<div class="advisor-list">'+items.map(fn).join("")+'</div>':'<p class="muted">Nessun elemento rilevato nei dati registrati.</p>';
+  const item=(title,desc,action="")=>'<article class="advisor-item"><div><strong>'+esc(title)+'</strong><p>'+esc(desc)+'</p></div>'+action+'</article>';
+  const metric=(label,value)=>'<div class="advisor-stat"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';
+  const overview=()=>'<h2>Il tuo percorso</h2><p class="muted">Indicatori operativi, non attestazioni di conformità.</p><div class="advisor-stats">'+metric("Sistemi censiti",s.systems)+metric("Screening salvati",s.screened)+metric("Controlli aperti",s.open)+metric("Attività completate",s.doneTasks+" / "+s.tasks)+'</div><div class="advisor-actions">'+route("Apri matrice","compliance")+route("Esplora dashboard","dashboard")+'</div>';
+  const draft=()=>{
+    if(readonly)return '<h2>Proposta in sola lettura</h2><p>Il tuo ruolo non consente di registrare o modificare dati.</p>';
+    const system=r.view==="systemDraft",d=r.draft||{};
+    return '<span class="advisor-kicker">ANTEPRIMA · NON SALVATA</span><h2>'+(system?"Nuovo sistema IA":"Nuova attività")+'</h2><p class="muted">Rivedi le informazioni prima di confermare. Nessuna modifica è stata effettuata.</p><form id="advisorDraftForm"><label>'+(system?"Nome dello strumento":"Nome attività")+'<input name="name" maxlength="150" value="'+esc(d.name)+'" required></label>'+
+      (system?'<label>Finalità concreta<textarea name="purpose" maxlength="500" rows="3" required>'+esc(d.purpose)+'</textarea></label><p class="advisor-note">Rischio: da valutare. Completa lo screening separatamente.</p>':'<label>Responsabile<input name="owner" maxlength="150" value="'+esc(d.owner)+'" required></label><label>Scadenza interna<input type="date" name="date" value="'+esc(d.date)+'" required></label>')+
+      '<p id="advisorDraftNotice" role="status"></p><div class="advisor-actions"><button type="submit">Conferma e registra</button><button type="button" class="secondary" id="advisorCancelDraft">Annulla proposta</button></div></form>';
+  };
+  let area=overview();
+  if(r?.view==="systems")area='<h2>Sistemi registrati</h2>'+list(data.systems,x=>item(x.name,x.purpose||"Finalità da specificare",route(x.assessment?"Apri valutazione":"Avvia screening","risk",x.id)))+route("Apri registro","systems");
+  else if(r?.view==="gaps")area='<h2>Controlli da approfondire</h2><p class="muted">Fino a 12 controlli aperti, con precedenza ai blocchi.</p>'+list(data.gaps,x=>item(x.systemName+" · "+x.label,x.article+" · "+(x.blocked?"Blocco da approfondire":x.status)))+route("Tutti i controlli","compliance");
+  else if(r?.view==="priorities"){
+    const p=data.priorities;
+    area='<h2>Priorità operative</h2>'+list([...p.prohibited.map(x=>({...x,why:"Possibile pratica vietata",target:"risk"})),...p.screenings.map(x=>({...x,why:"Screening mancante",target:"risk"})),...p.overdue.map(x=>({...x,why:"Attività scaduta · "+x.date,target:"tasks"})),...p.reviews.map(x=>({...x,why:"Riesame entro 30 giorni o scaduto · "+x.date,target:"risk"})),...p.upcoming.map(x=>({...x,why:"Attività in scadenza · "+x.date,target:"tasks"}))].slice(0,15),x=>item(x.name,x.why,route("Apri",x.target,x.target==="risk"?x.id:"")))+route("Apri piano d’azione","tasks");
+  }else if(["systemDraft","taskDraft"].includes(r?.view))area=draft();
+  else if(r?.view==="policy")area='<h2>Bozza di policy interna</h2><p>Utilizza il modello modificabile già disponibile. La bozza non è approvata.</p>'+route("Apri editor documenti","docs");
+  else if(r?.view==="evidence")area='<h2>Evidenze e documenti</h2><p>'+s.evidence+' evidenze registrate.</p>'+route("Apri archivio","evidence");
+  else if(r?.view==="answer"){
+    const refs=(r.references||[]).filter(x=>Array.isArray(x)&&/^https:\/\/(?:eur-lex\.europa\.eu|digital-strategy\.ec\.europa\.eu)(?:\/|$)/.test(x[1]));
+    area='<h2>Guida orientativa</h2><p>'+esc(r.text)+'</p>'+route(r.action||"Apri sezione",r.page||"dashboard")+(refs.length?'<h3>Riferimenti della guida</h3><div class="advisor-source-list">'+refs.map(([l,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(l)+'</a>').join("")+'</div>':'');
+  }
+  $("content").innerHTML='<div class="advisor-page-heading"><div><h1>AIO Advisor</h1><p class="muted">Assistente operativo · modalità guidata locale</p></div>'+route("Guida normativa e AI opzionale","home")+'</div><div class="advisor-workspace"><section class="card advisor-conversation"><div class="advisor-panel-heading"><span class="advisor-emblem">'+advisorIcon+'</span><div><h2>Conversazione</h2><small class="muted">'+esc(current.displayName||current.name)+'</small></div></div><div class="advisor-messages" role="log" aria-live="polite">'+(advisorSession.messages.length?advisorSession.messages.map(m=>'<div class="advisor-message '+(m.role==="user"?"advisor-user":"advisor-assistant")+'"><span>'+(m.role==="user"?"Tu":"AIO Advisor")+'</span><p>'+esc(m.text)+'</p></div>').join(""):'<div class="advisor-message advisor-assistant"><span>AIO Advisor</span><p>Posso consultare i dati registrati, mostrarti le priorità e preparare schede o attività da confermare. Da dove vuoi iniziare?</p></div>')+'</div><form id="advisorForm" class="advisor-composer"><label class="advisor-sr-only" for="advisorQuestion">Scrivi una richiesta</label><textarea id="advisorQuestion" name="question" rows="3" maxlength="1500" placeholder="Es. Crea un’attività: verificare i contratti" required></textarea><div><button type="button" class="secondary" id="advisorReset">Nuova conversazione</button><button type="submit">Invia ↑</button></div></form>'+advisorPromptButtons()+'<p class="advisor-small">Conversazione non salvata. Azioni da confermare. Nessuna chiamata a un modello AI in questa modalità.</p></section><section class="card advisor-operation"><span class="advisor-kicker">AREA OPERATIVA</span>'+area+'</section><section class="card advisor-context-panel"><span class="advisor-kicker">CONTESTO</span><h2>'+esc(current.displayName||current.name)+'</h2><p class="muted">'+esc(current.sector||"Settore da specificare")+'</p><dl><dt>Referente</dt><dd>'+esc(current.contact||"Da indicare")+'</dd><dt>Screening</dt><dd>'+s.screened+' / '+s.systems+'</dd><dt>Blocchi</dt><dd>'+s.blocked+'</dd><dt>Evidenze</dt><dd>'+s.evidence+'</dd></dl>'+route("Profilo organizzazione","profile")+'<p class="advisor-small">Informazioni dichiarate nel workspace, non verificate automaticamente.</p></section></div>';
+  $("content").querySelectorAll("[data-advisor-page]").forEach(b=>b.onclick=()=>go(b.dataset.advisorPage,b.dataset.advisorSystem));
+  $("content").querySelectorAll("[data-advisor-prompt]").forEach(b=>b.onclick=()=>submitAdvisor(b.dataset.advisorPrompt));
+  $("advisorForm").onsubmit=e=>{e.preventDefault();submitAdvisor(e.target.elements.question.value);};
+  $("advisorReset").onclick=()=>{advisorSession={org:current,messages:[],reply:null,topic:""};renderAdvisor();};
+  const form=$("advisorDraftForm");
+  if(form){
+    const org=current,workspace=state,proposal=r;
+    $("advisorCancelDraft").onclick=()=>{advisorSession.reply=null;advisorSession.messages.push({role:"assistant",text:"Proposta annullata. Nessun dato modificato."});renderAdvisor();};
+    form.onsubmit=e=>{
+      e.preventDefault();if(current!==org||state!==workspace||advisorSession.reply!==proposal||complianceReadonly())return;
+      try{
+        const {collection,record}=advisorDraft(proposal.view,Object.fromEntries(new FormData(form)),state);
+        const entry={...record,id:crypto.randomUUID()};
+        if(!saveComplianceChanges({[collection]:[...state[collection],entry]}))return;
+        advisorSession.messages.push({role:"assistant",text:managed?"Registrazione pronta nel workspace. Salva modifiche sul server per sincronizzarla.":"Registrazione salvata nel workspace locale."});
+        advisorSession.reply=collection==="systems"?{view:"systems"}:{view:"priorities"};renderAdvisor();
+      }catch(error){$("advisorDraftNotice").textContent=error.message||"Operazione non riuscita.";}
+    };
+  }
+  const log=$("content").querySelector(".advisor-messages");log.scrollTop=log.scrollHeight;
+}
+
 function complianceOverview() {
   const s = complianceSummary(state);
   const metric = (n,l)=>'<div class="compliance-metric"><strong>'+esc(n)+'</strong><span>'+esc(l)+'</span></div>';
@@ -2419,6 +2498,7 @@ function render() {
   }
   $("copilot").hidden = !current.id;
   if (page === "settings") renderSettings();
+  else if (page === "advisor") renderAdvisor();
   else if (page === "compliance") renderCompliance();
   else if (page === "evidence") renderComplianceEvidence();
   else if (page === "docs") {
@@ -2467,7 +2547,7 @@ function render() {
     } else button.removeAttribute("aria-current");
   });
   $("crumb").textContent = titles[page] || "";
-  $("copilot").textContent = managed && credentials?.aiEnabled ? "Copilota AI" : "Guida AI Act";
+  $("copilot").textContent = "AIO Advisor";
   if ($("enableAI"))
     $("enableAI").hidden = !(managed && credentials?.aiEnabled && current.id);
 }
