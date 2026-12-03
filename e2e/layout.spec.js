@@ -1,0 +1,26 @@
+import {test,expect} from "@playwright/test";
+test("focused layout keeps journey, advisor and optional details accessible",async({page})=>{
+  const errors=[];page.on("pageerror",error=>errors.push(error.message));
+  await page.route("**/api/status",route=>route.fulfill({json:{available:false,accountEnabled:false}}));
+  await page.goto("/");
+  await page.locator(".org-picker-trigger").click();
+  await page.locator(".org-picker-menu").getByRole("button",{name:/Orienta Srl/}).click();
+  await expect(page.locator(".dashboard-layout .journey-next")).toHaveCount(1);
+  await expect(page.locator("#advisorDashboardForm")).toBeVisible();
+  await expect(page.locator("#dashboardDetails")).not.toHaveAttribute("open","");
+  await page.locator("#dashboardDetails summary").click();
+  await expect(page.locator(".priority-overview")).toBeVisible();
+  await page.locator('.journey-step[data-journey-page="compliance"]').click();
+  await expect(page.locator(".compliance-overview")).toHaveCount(0);
+  const control=page.locator(".matrix-control").first();
+  await expect(control.locator("form")).toBeHidden();
+  await control.locator("summary").click();
+  await expect(control.locator("form")).toBeVisible();
+  await page.locator(".journey-page-strip button").click();
+  await page.locator('.journey-step[data-journey-page="docs"]').click();
+  await expect(page.locator("#exportComplianceDossier")).toBeVisible();
+  await expect(page.locator(".doc-exports [data-csv]").first()).toBeHidden();
+  await page.locator(".doc-exports > summary").click();
+  await expect(page.locator(".doc-exports [data-csv]").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

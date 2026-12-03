@@ -69,3 +69,7 @@ Dalla Dashboard o dalla voce AIO Advisor si apre un workspace conversazionale co
 ## Percorso guidato
 
 La Dashboard presenta sette tappe e una prossima azione consigliata dai dati registrati. Gli indicatori "Dati presenti" indicano soltanto milestone operative (profilo, schede, screening, controlli con motivazione, attività/formazione registrate e riferimenti attuali); non attestano completezza o conformità. Possibili pratiche vietate, attività scadute e riesami scaduti hanno precedenza. Le tappe restano sempre accessibili e non impongono nuovi adempimenti. I dettagli statistici sono espandibili. AIO Advisor resta disponibile. Nessun nuovo dato persistente viene introdotto.
+
+## Interfaccia focalizzata
+
+La Dashboard presenta il percorso e una sola proposta prioritaria, con Advisor compatto e indicatori espandibili. La matrice contiene controlli richiudibili, con messaggi contestuali al salvataggio; i report completi e la policy sono in primo piano e gli export dei singoli registri restano disponibili. Il layout mantiene i colori del progetto, riduce le superfici ripetute e non cambia i criteri normativi o i dati persistenti.
