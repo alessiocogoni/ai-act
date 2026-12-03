@@ -507,3 +507,33 @@ aside nav button[data-page].active,aside nav details>button[data-page].active{ba
 @media(max-width:1050px){.dashboard-layout{grid-template-columns:minmax(0,1fr)}.dashboard-support{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:620px){.dashboard-layout{gap:14px}.dashboard-layout .journey-step-copy{flex:1 1 calc(100% - 45px)}.dashboard-layout .journey-status{max-width:none;margin-left:39px}.matrix-control>summary{flex-wrap:wrap;padding:12px}.matrix-control-title{flex-basis:100%}.matrix-chevron{margin-left:auto}.doc-primary-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.matrix-chevron{transition:none}}
+
+/* Top navigation: existing workspace controls, now above the content. */
+body>aside.site-topbar,body:not(.mobileopen)>aside.site-topbar,body.collapsed>aside.site-topbar{display:block;position:sticky;inset:auto;top:0;width:100%;max-height:none;overflow:visible;padding:0;background:#fff;border:0;border-bottom:1px solid #E5E0EE;box-shadow:0 3px 14px #30264C08;z-index:30}
+body>main,body.collapsed>main{margin-left:0;width:100%;min-width:0}
+.site-topbar .topbar-inner{width:100%;max-width:1440px;margin:0 auto;padding:0 clamp(16px,3vw,42px)}
+.site-topbar .topbar-identity{display:grid;grid-template-columns:minmax(190px,1fr) minmax(220px,340px) minmax(180px,1fr);align-items:center;gap:20px;padding:13px 0}
+.site-topbar .brand{margin:0;min-width:0;gap:10px!important}.site-topbar .brand svg{width:38px;height:38px}
+.site-topbar .topbar-org{min-width:0;display:grid;gap:3px}.site-topbar .topbar-org-label{font-size:10px;font-weight:650;line-height:1.2;color:var(--muted);margin:0}
+.site-topbar #orgPicker{max-width:none;margin:0}.site-topbar .org-picker .org-picker-trigger{padding:7px 10px;border-radius:10px;background:#F7F5FB;box-shadow:none;min-height:44px}
+.site-topbar .org-picker-trigger .org-avatar{width:31px;height:31px;flex-basis:31px;border-radius:8px}.site-topbar .org-picker-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.site-topbar .org-picker-copy small{letter-spacing:.07em}
+.site-topbar #accountToolbar{padding:0;margin:0;max-width:none;justify-content:flex-end;align-items:center}.site-topbar #accountToolbar .account-guest{justify-content:flex-end}
+.site-topbar #primaryNav{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;padding:8px 0;border-top:1px solid #F0EDF4}
+.site-topbar #primaryNav>button[data-page],.site-topbar #primaryNav>details>summary{width:auto;min-height:42px;padding:9px 13px;margin:0;border-radius:8px;font-size:13px;font-weight:650;white-space:nowrap;line-height:1.35;box-shadow:none}
+.site-topbar #primaryNav>details{position:relative;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.site-topbar #primaryNav>details>summary{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid transparent;color:#514763;letter-spacing:0}
+.site-topbar #primaryNav>details>summary::before{width:25px;height:25px;flex-basis:25px;border-radius:7px;background-color:#F0EAFB}
+.site-topbar #primaryNav>details>summary::after{margin-left:5px;margin-right:0}
+.site-topbar #primaryNav>details[open]>summary,.site-topbar #primaryNav>details.contains-active>summary,.site-topbar #primaryNav>details>summary:hover{background:#EDE6FA;border-color:transparent;color:#40306B}
+.site-topbar #primaryNav .topbar-dropdown{position:absolute;top:calc(100% + 6px);left:0;min-width:240px;width:max-content;max-width:calc(100vw - 32px);max-height:min(65vh,460px);overflow:auto;overscroll-behavior:contain;display:grid;gap:3px;padding:7px;border:1px solid #E3D9F2;border-radius:12px;background:#fff;box-shadow:0 14px 36px #30264C20;z-index:40}
+.site-topbar #primaryNav details:not([open]) .topbar-dropdown{display:none}
+.site-topbar #primaryNav .topbar-dropdown button{padding:11px 12px;width:100%;min-height:42px;text-align:left;color:#514763;white-space:normal;font-size:13px;line-height:1.35;border-radius:7px;box-shadow:none}
+.site-topbar #primaryNav .topbar-dropdown button.active,.site-topbar #primaryNav .topbar-dropdown button:hover{background:#EDE6FA;color:#40306B}
+#accountStatus,.site-legal-footer{max-width:1320px;margin-inline:auto}#accountStatus{width:calc(100% - 32px)}
+/* Full-width workspace, without a reserved sidebar. */
+@media(min-width:1051px) and (max-width:1250px){.dashboard-layout{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}.dashboard-support{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1000px){.advisor-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.7fr)}.advisor-context-panel{grid-column:auto}}
+@media(max-width:900px){body>aside.site-topbar,body:not(.mobileopen)>aside.site-topbar{position:relative;top:auto}.site-topbar .topbar-identity{grid-template-columns:minmax(0,1fr) minmax(200px,1fr);gap:10px 16px}.site-topbar #accountToolbar{grid-column:1/-1;justify-content:flex-end}.site-topbar #primaryNav{gap:4px 8px}.site-topbar #primaryNav>button[data-page],.site-topbar #primaryNav>details>summary{padding:9px 10px}}
+@media(max-width:620px){.site-topbar .topbar-inner{padding:0 14px}.site-topbar .topbar-identity{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 0}.site-topbar .brand svg{width:32px;height:32px}.site-topbar #accountToolbar{grid-column:auto;justify-content:flex-start}.site-topbar #accountToolbar .account-guest{justify-content:flex-start}.site-topbar #accountToolbar .account-guest button{min-height:36px;padding:7px 11px}.site-topbar #primaryNav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:8px 0}.site-topbar #primaryNav>button[data-page],.site-topbar #primaryNav>details>summary{width:100%;min-height:44px;white-space:normal;font-size:12px;padding:8px;line-height:1.3}.site-topbar #primaryNav>details>summary::before{display:none}.site-topbar #primaryNav>details>summary::after{margin-left:auto;flex:none}.site-topbar #primaryNav .topbar-dropdown{min-width:0;width:min(280px,calc(100vw - 28px))}.site-topbar #primaryNav>details:last-of-type .topbar-dropdown{left:auto;right:0}}
+@media(max-height:500px){body>aside.site-topbar,body:not(.mobileopen)>aside.site-topbar{position:relative;top:auto}}
+@media print{body>aside.site-topbar{display:none!important}}

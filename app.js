@@ -158,12 +158,24 @@ function go(p, system = "") {
   page = p;
   filter = "";
   document.body.classList.remove("mobileopen");
+  closeTopbarMenus();
   render();
   window.scrollTo(0, 0);
 }
 document
   .querySelectorAll("[data-page]")
   .forEach((b) => (b.onclick = () => go(b.dataset.page)));
+// Native disclosure menus retain keyboard navigation and close after selection.
+const primaryNav = $("primaryNav");
+function closeTopbarMenus(except=null){
+  primaryNav.querySelectorAll("details[open]").forEach(d=>{if(d!==except)d.open=false;});
+}
+primaryNav.querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>{if(d.open)closeTopbarMenus(d);}));
+document.addEventListener("pointerdown",e=>{if(!e.target.closest?.("#primaryNav"))closeTopbarMenus();});
+primaryNav.addEventListener("keydown",e=>{if(e.key==="Escape"){const d=primaryNav.querySelector("details[open]");if(d){e.preventDefault();d.open=false;d.querySelector("summary").focus();}}});
+function updateTopbarActive(){
+  primaryNav.querySelectorAll("details").forEach(d=>d.classList.toggle("contains-active",Boolean(d.querySelector('button[aria-current="page"]'))));
+}
 let assessmentSystem = "";
 function table(type) {
   const rows = state[type].filter((x) =>
@@ -2459,9 +2471,10 @@ function render() {
     document.querySelectorAll("nav button[data-page]").forEach(b=>{
       const active = b.dataset.page === page;
       b.classList.toggle("active",active);
-      if (active) { b.setAttribute("aria-current","page"); if(b.closest("details")) b.closest("details").open=true; }
+      if (active) b.setAttribute("aria-current","page");
       else b.removeAttribute("aria-current");
     });
+    updateTopbarActive();
     if (page === "dashboard") guideDashboard();
     return;
   }
@@ -2511,9 +2524,9 @@ function render() {
     button.classList.toggle("active", active);
     if (active) {
       button.setAttribute("aria-current", "page");
-      if (button.closest("details")) button.closest("details").open = true;
-    } else button.removeAttribute("aria-current");
+     } else button.removeAttribute("aria-current");
   });
+  updateTopbarActive();
   $("crumb").textContent = titles[page] || "";
   $("copilot").textContent = "AIO Advisor";
   if ($("enableAI"))

@@ -73,3 +73,7 @@ La Dashboard presenta sette tappe e una prossima azione consigliata dai dati reg
 ## Interfaccia focalizzata
 
 La Dashboard presenta il percorso e una sola proposta prioritaria, con Advisor compatto e indicatori espandibili. La matrice contiene controlli richiudibili, con messaggi contestuali al salvataggio; i report completi e la policy sono in primo piano e gli export dei singoli registri restano disponibili. Il layout mantiene i colori del progetto, riduce le superfici ripetute e non cambia i criteri normativi o i dati persistenti.
+
+## Navigazione superiore
+
+Logo, selezione organizzazione e area account sono nella testata. La navigazione principale usa menu a tendina nativi, con chiusura alla selezione, al clic esterno e con Escape. Il contenuto non riserva più spazio alla sidebar; su schermi piccoli i controlli si dispongono su più righe. Le funzioni e i dati esistenti non cambiano.
