@@ -566,7 +566,7 @@ $("orgForm").elements.name.oninput = (e) => e.target.setCustomValidity("");
 const orgProfileFields = [["displayName","Nome visualizzato"],["vat","Partita IVA"],["fiscalCode","Codice fiscale"],["address","Indirizzo sede"],["postalCode","CAP"],["city","Città"],["province","Provincia"],["country","Paese"],["phone","Telefono"],["email","Email aziendale"],["pec","PEC"]];
 function organizationIdentityHTML(org) {
   const logo = validLogoData(org.logoData) ? '<img alt="Logo organizzazione" src="'+esc(org.logoData)+'">' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V4h12v17M10 21v-4h4v4M9 8h1m4 0h1m-6 4h1m4 0h1"/></svg>';
-  return '<div class="org-identity-panel"><h3>Identità dell’organizzazione</h3><div class="org-logo-row"><span class="org-logo-preview" id="orgLogoPreview">'+logo+'</span><div><label>Logo aziendale<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><small class="muted">PNG, JPG o WEBP · massimo 2 MB</small><p id="orgLogoNotice" role="status"></p><button type="button" id="orgLogoRemove" class="secondary" '+(validLogoData(org.logoData)?'':'hidden')+'>Rimuovi logo</button></div></div><div class="org-identity-grid">'+orgProfileFields.map(([key,label])=>'<label>'+label+'<input name="'+key+'" maxlength="250" '+(key==="email"||key==="pec"?'type="email"':key==="phone"?'type="tel"':'type="text"')+' value="'+esc(org[key])+'"></label>').join("")+'</div></div>';
+  return '<div class="org-identity-panel"><h3>Identità dell’organizzazione</h3><div class="org-logo-row"><span class="org-logo-preview" id="orgLogoPreview">'+logo+'</span><div><span class="org-logo-label">Logo aziendale</span><div class="org-logo-controls"><button type="button" class="org-logo-upload" id="orgLogoChoose" aria-describedby="orgLogoHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span id="orgLogoChooseText">'+(validLogoData(org.logoData)?'Sostituisci logo':'Carica logo')+'</span></button><span id="orgLogoFilename" class="org-logo-filename" role="status">'+(validLogoData(org.logoData)?'Logo caricato':'Nessun logo caricato')+'</span></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" hidden aria-label="Logo aziendale"><small class="muted" id="orgLogoHelp">PNG, JPG o WEBP · massimo 2 MB</small><p id="orgLogoNotice" role="status"></p><button type="button" id="orgLogoRemove" class="secondary" '+(validLogoData(org.logoData)?'':'hidden')+'>Rimuovi logo</button></div></div><div class="org-identity-grid">'+orgProfileFields.map(([key,label])=>'<label>'+label+'<input name="'+key+'" maxlength="250" '+(key==="email"||key==="pec"?'type="email"':key==="phone"?'type="tel"':'type="text"')+' value="'+esc(org[key])+'"></label>').join("")+'</div></div>';
 }
 
 function renderExtra() {
@@ -685,21 +685,28 @@ function renderExtra() {
       removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false;
     const logoNotice = $("orgLogoNotice");
     const logoPreview = $("orgLogoPreview");
+    const logoChooseText = $("orgLogoChooseText");
+    const logoFilename = $("orgLogoFilename");
+    $("orgLogoChoose").onclick = () => {
+      if(managed && current.role==="viewer")return;
+      form.elements.logo.click();
+    };
     form.elements.logo.onchange = async event => {
       const file = event.target.files[0]; if(!file)return;
+      event.target.value="";
       const sequence=++logoSequence;logoReading=true;
       try {
         if(file.size>2*1024*1024 || !["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Seleziona un’immagine PNG, JPG o WEBP di massimo 2 MB.");
         const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
         if(sequence!==logoSequence || !form.isConnected)return;
         if(!validLogoData(value))throw new Error("Formato del logo non valido.");
-        pendingLogo=value;logoPreview.innerHTML='<img alt="Anteprima logo" src="'+esc(value)+'">';$("orgLogoRemove").hidden=false;logoNotice.textContent="Logo pronto: salva il profilo per confermare.";
+        pendingLogo=value;logoPreview.innerHTML='<img alt="Anteprima logo" src="'+esc(value)+'">';$("orgLogoRemove").hidden=false;logoChooseText.textContent="Sostituisci logo";logoFilename.textContent=file.name;logoNotice.textContent="Logo pronto: salva il profilo per confermare.";
       }catch(error){if(sequence===logoSequence && form.isConnected)logoNotice.textContent=error.message||"Impossibile leggere il logo.";}
       finally{if(sequence===logoSequence)logoReading=false;}
     };
     $("orgLogoRemove").onclick=()=>{
       if(managed && current.role==="viewer")return;
-      logoSequence++;logoReading=false;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoNotice.textContent="Logo da rimuovere al salvataggio.";
+      logoSequence++;logoReading=false;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoChooseText.textContent="Carica logo";logoFilename.textContent="Nessun logo caricato";logoNotice.textContent="Logo da rimuovere al salvataggio.";
     };
     async function choose(file) {
       if (!file) return;
@@ -2261,6 +2268,7 @@ function render() {
       "#savePolicy",
       "#visuraRemove",
       "#orgLogoRemove",
+      "#orgLogoChoose",
       "#profileform button[type=submit]",
       "#profileform button:not([type])",
       "#profileform input",
