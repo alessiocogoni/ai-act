@@ -77,3 +77,7 @@ La Dashboard presenta il percorso e una sola proposta prioritaria, con Advisor c
 ## Navigazione superiore
 
 Logo, selezione organizzazione e area account sono nella testata. La navigazione principale usa menu a tendina nativi, con chiusura alla selezione, al clic esterno e con Escape. Il contenuto non riserva più spazio alla sidebar; su schermi piccoli i controlli si dispongono su più righe. Le funzioni e i dati esistenti non cambiano.
+
+## Dashboard direzionale
+
+La Dashboard presenta quattro indicatori operativi navigabili, un grafico a barre degli esiti dello screening (una categoria per sistema) e un grafico ad anello dei controlli della matrice (una categoria per controllo, con precedenza per i blocchi). I valori derivano dal workspace corrente; non rappresentano una percentuale di conformità. Gli stati vuoti non mostrano dati inventati. Restano disponibili il percorso guidato, Advisor e le scadenze. Il modulo dashboard.js non altera i dati e non introduce dipendenze esterne.

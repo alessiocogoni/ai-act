@@ -3,6 +3,7 @@ import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, a
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
 import { journeyProgress } from "./journey.js?v=guided-20261203";
+import { dashboardSnapshot } from "./dashboard.js?v=executive-20261203";
 
 const $ = (id) => document.getElementById(id),
   esc = (v) =>
@@ -250,8 +251,10 @@ function renderCore() {
     .forEach((b) => b.classList.toggle("active", b.dataset.page === page));
   let h = "<h1>" + titles[page] + "</h1>";
   if (page === "dashboard") {
-    h += '<div class="dashboard-layout">'+guidedJourneyHTML()+'<div class="dashboard-support">'+advisorDashboardHTML()+
-      '<details class="card journey-details" id="dashboardDetails"><summary>Indicatori e scadenze</summary>'+complianceOverview()+dashboardPriorities()+'</details></div></div>';
+    const snapshot=dashboardSnapshot(state);
+    h += executiveMetricsHTML(snapshot)+'<div class="dashboard-layout executive-layout">'+guidedJourneyHTML()+'<div class="dashboard-support executive-charts">'+executiveChartsHTML(snapshot)+'</div></div>'+
+      '<div class="executive-bottom">'+advisorDashboardHTML()+'<details class="card journey-details" id="dashboardDetails"><summary>Scadenze e priorità operative</summary>'+dashboardPriorities()+'</details></div>'+
+      '<p class="executive-note">Gli indicatori descrivono i dati registrati e gli esiti preliminari delle verifiche. Non attestano la conformità legale né la completezza dell’inventario.</p>';
   } else if (page === "systems" || page === "tasks") {
     h +=
       '<p class="muted">' +
@@ -1569,14 +1572,36 @@ function renderAdvisor(){
   const log=$("content").querySelector(".advisor-messages");log.scrollTop=log.scrollHeight;
 }
 
-function complianceOverview() {
-  const s = complianceSummary(state);
-  const metric = (n,l)=>'<div class="compliance-metric"><strong>'+esc(n)+'</strong><span>'+esc(l)+'</span></div>';
-  const bar = (label,n,total)=>'<div class="compliance-progress"><div><strong>'+esc(label)+'</strong><span>'+n+' / '+total+'</span></div><progress max="'+Math.max(total,1)+'" value="'+n+'"></progress></div>';
-  return '<article class="card compliance-overview"><div class="compliance-heading"><div><span class="compliance-eyebrow">AI GOVERNANCE</span><h2>Avanzamento del percorso</h2><p class="muted">Verifiche documentate, non percentuale di conformità legale.</p></div><strong class="compliance-score">'+(s.percent===null?'—':s.percent+'%')+'</strong></div>'+
-    '<div class="compliance-metrics">'+metric(s.open,"Controlli aperti")+metric(s.blocked,"Blocchi da approfondire")+metric(s.evidence,"Evidenze registrate")+metric(s.training,"Attività formative")+'</div>'+
-    bar("Screening salvati",s.screened,s.systems)+bar("Controlli verificati",s.verified,s.relevant)+bar("Attività completate",s.doneTasks,s.tasks)+
-    '<div class="compliance-actions"><button type="button" data-go="compliance">Apri matrice e gap</button><button type="button" class="secondary" data-go="evidence">Archivio evidenze</button><button type="button" class="secondary" data-go="docs">Fascicolo AI Act</button></div></article>';
+// Accessible charts use fixed SVG geometry and textual legends, with no external library.
+const executiveColors={prohibited:"#B44B5C",high:"#BA7937",transparency:"#627EB5",other:"#8E79BD",pending:"#D9D4E3",blocked:"#B44B5C",gap:"#BA7937",progress:"#627EB5",verified:"#39816F",excluded:"#A5A1AF"};
+const executiveIcons={
+  systems:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 2v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2m16-6h2m-2 6h2"/>',
+  tasks:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 11l2 2 5-5M8 17h8"/>',
+  evidence:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h6"/>',
+  training:'<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c3 3 9 3 12 0v-6m4-2v8"/>'
+};
+function executiveMetricsHTML(d){
+  const kpi=(key,label,value,caption,target)=>'<button type="button" class="card executive-kpi" data-go="'+target+'"><span class="executive-kpi-top"><span class="executive-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+executiveIcons[key]+'</svg></span><span class="executive-kpi-link" aria-hidden="true">↗</span></span><span class="executive-kpi-label">'+esc(label)+'</span><strong class="executive-kpi-value" data-metric="'+key+'">'+esc(value)+'</strong><span class="executive-kpi-caption">'+esc(caption)+'</span></button>';
+  return '<div class="executive-intro"><p class="muted">Panoramica operativa · '+esc(current.displayName||current.name)+'</p><span class="executive-data-label">Dati del workspace</span></div><div class="executive-kpis">'+
+    kpi("systems","Sistemi IA censiti",d.systems,d.screened+" screening salvati","systems")+
+    kpi("tasks","Attività aperte",d.openTasks,d.overdue?d.overdue+" con scadenza superata":"Nessuna scadenza superata rilevata","tasks")+
+    kpi("evidence","Evidenze registrate",d.evidence,"Inclusi riferimenti storici","evidence")+
+    kpi("training","Iniziative formative completate",d.trainingDone+" / "+d.trainingTotal,"Secondo lo stato registrato","training")+'</div>';
+}
+function executiveChartsHTML(d){
+  const screening=d.screening.map(x=>'<div class="executive-bar-row" data-series="'+x.id+'"><div class="executive-bar-label"><span>'+esc(x.label)+'</span><strong>'+x.count+'</strong></div><div class="executive-bar-track" aria-hidden="true"><span style="width:'+(d.systems?100*x.count/d.systems:0)+'%;background:'+executiveColors[x.id]+'"></span></div></div>').join("");
+  const ringRadius=46,circumference=2*Math.PI*ringRadius;
+  let offset=0;
+  const segments=d.controlTotal?d.verification.filter(x=>x.count>0).map(x=>{
+    const len=circumference*x.count/d.controlTotal,start=offset;offset+=len;
+    return '<circle cx="60" cy="60" r="'+ringRadius+'" fill="none" stroke="'+executiveColors[x.id]+'" stroke-width="13" stroke-dasharray="'+len+' '+Math.max(0,circumference-len)+'" stroke-dashoffset="'+(-start)+'" transform="rotate(-90 60 60)"/>';
+  }).join(""):"";
+  const legend=d.verification.map(x=>'<div class="executive-legend-row" data-series="'+x.id+'"><span class="executive-legend-dot" style="background:'+executiveColors[x.id]+'" aria-hidden="true"></span><span>'+esc(x.label)+'</span><strong>'+x.count+'</strong></div>').join("");
+  return '<article class="card executive-chart"><div class="executive-chart-heading"><div><h2>Esiti dello screening</h2><p class="muted">Una categoria per sistema censito</p></div><button type="button" class="secondary executive-link" data-go="risk">Dettagli ↗</button></div>'+
+    (!d.systems?'<p class="executive-empty">Nessun sistema registrato. Aggiungi un utilizzo IA per visualizzare gli esiti.</p>':'')+'<div class="executive-bars">'+screening+'</div><p class="executive-chart-note">Esiti preliminari salvati; gli obblighi di trasparenza possono sovrapporsi ad altri scenari.</p></article>'+
+    '<article class="card executive-chart"><div class="executive-chart-heading"><div><h2>Stato delle verifiche</h2><p class="muted">Controlli della matrice attuale</p></div><button type="button" class="secondary executive-link" data-go="compliance">Dettagli ↗</button></div>'+
+    '<div class="executive-ring-layout"><div class="executive-ring"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle cx="60" cy="60" r="'+ringRadius+'" fill="none" stroke="#EDEAF2" stroke-width="13"/>'+segments+'</svg><div class="executive-ring-center"><strong>'+d.controlTotal+'</strong><span>Controlli</span></div></div><div class="executive-legend">'+legend+'</div></div>'+
+    (!d.controlTotal?'<p class="executive-empty">La matrice non contiene ancora controlli.</p>':'')+'<p class="executive-chart-note">Ogni controllo è contato una sola volta; i blocchi hanno precedenza sullo stato registrato.</p></article>';
 }
 const complianceReadonly = ()=>managed && current.role === "viewer";
 function saveComplianceChanges(changes) {
@@ -1838,7 +1863,7 @@ function journeyButton(label,target,secondary=false){
 }
 function guidedJourneyHTML(){
   const j=journeyProgress(current),step=j.next<0?null:j.steps[j.next];
-  return '<article class="card journey-hero"><div class="journey-eyebrow">IL TUO PERCORSO AI ACT</div><h2>Il tuo prossimo passo</h2><p class="muted">'+esc(current.displayName||current.name)+' · Percorso personalizzato, tappe sempre accessibili.</p><div class="journey-next'+(j.urgent?' journey-urgent':'')+'"><div><span class="journey-kicker">'+(j.urgent?'ATTENZIONE PRIORITARIA':step?'PROSSIMO PASSO · '+(j.next+1)+' DI '+j.steps.length:'RIESAME PERIODICO')+'</span><h3>'+esc(step?step.title:"Rivedi il percorso")+'</h3><p>'+esc(j.reason)+'</p>'+(step?'<small>'+esc(step.detail)+'</small>':'')+'</div>'+journeyButton(j.target.action,j.target)+'</div><div class="journey-list-heading"><h3>Le tue tappe</h3><small>'+j.readyCount+' / '+j.steps.length+' con dati operativi presenti</small></div><ol class="journey-list">'+j.steps.map((s,i)=>'<li><button type="button" class="journey-step'+(i===j.next?' is-next':'')+'" data-journey-page="'+esc(s.page)+'" data-journey-system="'+esc(s.system)+'" '+(i===j.next?'aria-current="step"':'')+'><span class="journey-number">'+String(i+1).padStart(2,"0")+'</span><span class="journey-step-copy"><strong>'+esc(s.title)+'</strong><small>'+esc(i===j.next?s.status:s.detail)+'</small></span><span class="journey-status'+(s.ready?' has-data':'')+'">'+esc(i===j.next?'Consigliata · '+s.status:s.status)+'</span><span class="journey-arrow" aria-hidden="true">›</span></button></li>').join("")+'</ol><p class="journey-disclaimer">Le tappe indicano solo dati e attività registrati, non una certificazione né una verifica completa degli obblighi.</p></article>';
+  return '<article class="card journey-hero"><div class="journey-eyebrow">PERCORSO DI ADEGUAMENTO</div><h2>Il tuo prossimo passo</h2><p class="muted">Tappe sempre accessibili, in base alle priorità.</p><div class="journey-next'+(j.urgent?' journey-urgent':'')+'"><div><span class="journey-kicker">'+(j.urgent?'ATTENZIONE PRIORITARIA':step?'PROSSIMO PASSO · '+(j.next+1)+' DI '+j.steps.length:'RIESAME PERIODICO')+'</span><h3>'+esc(step?step.title:"Rivedi il percorso")+'</h3><p>'+esc(j.reason)+'</p>'+(step?'<small>'+esc(step.detail)+'</small>':'')+'</div>'+journeyButton(j.target.action,j.target)+'</div><div class="journey-list-heading"><h3>Le tue tappe</h3><small>'+j.readyCount+' / '+j.steps.length+' con dati operativi presenti</small></div><ol class="journey-list">'+j.steps.map((s,i)=>'<li><button type="button" class="journey-step'+(i===j.next?' is-next':'')+'" data-journey-page="'+esc(s.page)+'" data-journey-system="'+esc(s.system)+'" '+(i===j.next?'aria-current="step"':'')+'><span class="journey-number">'+String(i+1).padStart(2,"0")+'</span><span class="journey-step-copy"><strong>'+esc(s.title)+'</strong><small>'+esc(i===j.next?"Apri per proseguire":s.detail)+'</small></span><span class="journey-status'+(s.ready?' has-data':'')+'">'+esc(i===j.next?'Consigliata · '+s.status:s.status)+'</span><span class="journey-arrow" aria-hidden="true">›</span></button></li>').join("")+'</ol><p class="journey-disclaimer">Le tappe indicano solo dati e attività registrati, non una certificazione né una verifica completa degli obblighi.</p></article>';
 }
 function guideDashboard(){
   if(current.id)return;
