@@ -2036,12 +2036,33 @@ function renderSettings() {
   if (!managed) {
     const tools = $("content").querySelector(".technical-tools");
     const block = document.createElement("div");
-    block.innerHTML = `<form id="restoreLocal"><label>Ripristina una copia JSON<input type="file" name="file" accept=".json,application/json" required></label><button type="submit" class="secondary">Importa come nuova organizzazione</button></form><p id="localDataNotice" role="status"></p>${current.id ? '<button type="button" class="secondary" id="deleteLocalOrg">Elimina organizzazione locale</button>' : ""}`;
+    block.innerHTML = `<form id="restoreLocal"><div class="backup-file-picker"><span class="org-logo-label">Ripristina una copia JSON</span><div class="org-logo-controls"><button type="button" class="org-logo-upload" id="backupFileChoose" aria-describedby="backupFileHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span id="backupFileChooseText">Carica copia JSON</span></button><span class="org-logo-filename" id="backupFileName" role="status">Nessun file selezionato</span></div><input type="file" name="file" accept=".json,application/json" aria-label="Ripristina una copia JSON" hidden><small id="backupFileHelp" class="muted">JSON · massimo 8 MB</small></div><button type="submit" class="secondary">Importa come nuova organizzazione</button></form><p id="localDataNotice" role="status"></p>${current.id ? '<button type="button" class="secondary" id="deleteLocalOrg">Elimina organizzazione locale</button>' : ""}`;
     tools.append(block);
-    $("restoreLocal").onsubmit = async event => {
+    const restoreForm = $("restoreLocal");
+    const backupInput = restoreForm.elements.file;
+    const backupChoose = $("backupFileChoose");
+    const backupChooseText = $("backupFileChooseText");
+    const backupName = $("backupFileName");
+    const updateBackupSelection = () => {
+      const file = backupInput.files[0];
+      backupName.textContent = file ? file.name : "Nessun file selezionato";
+      backupChooseText.textContent = file ? "Sostituisci file" : "Carica copia JSON";
+    };
+    backupChoose.onclick = () => backupInput.click();
+    backupInput.onchange = () => {
+      updateBackupSelection();
+      $("localDataNotice").textContent = "";
+    };
+    restoreForm.onsubmit = async event => {
       event.preventDefault();
-      const form = event.target, button = form.querySelector("button"), notice = $("localDataNotice");
+      const form = event.target, button = form.querySelector('button[type="submit"]'), notice = $("localDataNotice");
+      if (!backupInput.files.length) {
+        notice.textContent = "Seleziona un file JSON non superiore a 8 MB.";
+        backupChoose.focus();
+        return;
+      }
       button.disabled = true;
+      backupChoose.disabled = true;
       try {
         const file = form.elements.file.files[0];
         if (!file || file.size > 8*1024*1024) throw new Error("Seleziona un file JSON non superiore a 8 MB.");
@@ -2051,9 +2072,9 @@ function renderSettings() {
         const previous = orgs;
         orgs = [...orgs,copy];
         if (!save()) { orgs = previous; throw new Error("Copia non importata: archivio locale pieno o non disponibile."); }
-        syncOrg(); form.reset(); notice.textContent = "Copia importata. Selezionala dal menu delle organizzazioni.";
+        syncOrg(); form.reset(); updateBackupSelection(); notice.textContent = "Copia importata. Selezionala dal menu delle organizzazioni.";
       } catch (error) { notice.textContent = "Importazione non riuscita: " + error.message; }
-      finally { button.disabled = false; }
+      finally { button.disabled = false; backupChoose.disabled = false; }
     };
     if ($("deleteLocalOrg")) $("deleteLocalOrg").onclick = () => {
       if (managed || !current.id || !confirm("Eliminare definitivamente "+current.name+" da questo browser? Scarica prima una copia JSON se vuoi conservarne i dati.")) return;

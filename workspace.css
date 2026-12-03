@@ -415,21 +415,21 @@ main,#content{background:transparent!important}
 .org-logo-preview svg{width:33px;height:33px;color:#66509E}
 .org-logo-label{display:block;color:var(--ink);font-size:13px;font-weight:650;margin-bottom:8px}
 .org-logo-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
-#profileform .org-logo-upload{
+:is(#profileform,#restoreLocal) .org-logo-upload{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;max-width:100%;
   min-height:42px;padding:9px 14px;border:1px solid #D9C9F8;border-radius:9px;
   background:#fff;color:#514080;font-size:13px;font-weight:650;line-height:1.4;
   box-shadow:0 2px 6px #30264C08;transition:background .15s,border-color .15s;
 }
-#profileform .org-logo-upload svg{width:18px;height:18px;flex:none}
-#profileform .org-logo-upload:hover{background:#F6F1FD;border-color:#A78DD9;filter:none}
-#profileform .org-logo-upload:focus-visible{outline:2px solid #8063BE;outline-offset:3px}
+:is(#profileform,#restoreLocal) .org-logo-upload svg{width:18px;height:18px;flex:none}
+:is(#profileform,#restoreLocal) .org-logo-upload:hover{background:#F6F1FD;border-color:#A78DD9;filter:none}
+:is(#profileform,#restoreLocal) .org-logo-upload:focus-visible{outline:2px solid #8063BE;outline-offset:3px}
 .org-logo-filename{min-width:0;max-width:100%;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .org-logo-row small.muted{display:block;margin-top:8px;font-size:12px;line-height:1.5}
 #profileform #orgLogoRemove{background:transparent;border:0;box-shadow:none;padding:4px 0;color:#A84459;font-size:12px}
 #profileform #orgLogoRemove:hover{text-decoration:underline;filter:none}
 @media(max-width:620px){.org-logo-controls{align-items:flex-start;flex-direction:column;gap:6px}}
-@media(prefers-reduced-motion:reduce){#profileform .org-logo-upload{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(#profileform,#restoreLocal) .org-logo-upload{transition:none}}
 #orgLogoNotice{font-size:12px;color:var(--muted);margin:5px 0}
 #orgLogoNotice:empty{margin:0}
 .org-identity-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
@@ -437,3 +437,11 @@ main,#content{background:transparent!important}
 @media(max-width:900px){.org-identity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){#accountToolbar{padding:12px 14px 0}#accountDialog{padding:19px}.account-fields,.org-identity-grid{grid-template-columns:minmax(0,1fr)}.account-cookie-row{flex-wrap:wrap}.org-logo-row{gap:10px}.org-logo-preview{width:54px;height:54px}.account-user-copy{max-width:170px}}
 @media print{#accountToolbar,#accountDialog{display:none!important}}
+
+/* Local backup file picker uses the same upload control as the organization logo. */
+#restoreLocal{display:grid;gap:14px;max-width:580px;margin:18px 0}
+#restoreLocal>button{justify-self:start;max-width:100%;white-space:normal}
+.backup-file-picker{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#FCFBFE}
+.backup-file-picker small{display:block;margin-top:8px;font-size:12px;line-height:1.5}
+#restoreLocal .org-logo-upload:disabled{opacity:.55;cursor:not-allowed}
+#localDataNotice:empty{display:none}
