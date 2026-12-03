@@ -413,7 +413,30 @@ main,#content{background:transparent!important}
 .org-logo-preview{width:72px;height:72px;display:grid;place-items:center;flex:none;background:var(--soft-gradient);border:1px solid var(--line);border-radius:13px;overflow:hidden}
 .org-logo-preview img{max-width:100%;max-height:100%;object-fit:contain}
 .org-logo-preview svg{width:33px;height:33px;color:#66509E}
-.org-logo-row input[type=file]{width:100%;font-size:13px}
+.org-logo-row label{min-width:0;font-size:13px;font-weight:650;gap:7px}
+#profileform .org-logo-row input[type=file]{
+  width:100%;min-width:0;padding:5px;border:1px solid var(--line);border-radius:11px;
+  background:#fff;color:var(--muted);font-size:13px;font-weight:400;line-height:1.4;
+  cursor:pointer;transition:border-color .15s,background-color .15s;
+}
+#profileform .org-logo-row input[type=file]::file-selector-button{
+  margin:0 12px 0 0;padding:10px 15px;border:1px solid #D9C9F8;border-radius:7px;
+  background:var(--soft-gradient);color:#514080;font:inherit;font-weight:650;
+  cursor:pointer;transition:background .15s,border-color .15s;
+}
+#profileform .org-logo-row input[type=file]:hover{border-color:#BEB0DC}
+#profileform .org-logo-row input[type=file]:hover::file-selector-button{
+  background:var(--gradient);border-color:#BEB0DC;
+}
+#profileform .org-logo-row input[type=file]:focus-visible{outline:2px solid #8063BE;outline-offset:3px}
+.org-logo-row small.muted{display:block;margin-top:7px;font-size:12px;line-height:1.5}
+@media(max-width:620px){
+  #profileform .org-logo-row input[type=file]{font-size:16px}
+  #profileform .org-logo-row input[type=file]::file-selector-button{font-size:13px;margin-right:8px;padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  #profileform .org-logo-row input[type=file],#profileform .org-logo-row input[type=file]::file-selector-button{transition:none}
+}
 #orgLogoNotice{font-size:12px;color:var(--muted);margin:5px 0}
 .org-identity-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
 .org-identity-grid label,.org-identity-grid input{min-width:0;width:100%}
