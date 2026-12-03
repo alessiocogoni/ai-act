@@ -1,4 +1,4 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData } from "./risk.js?v=compliance-20261203";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=compliance-pdf-20261203";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 
@@ -1564,18 +1564,42 @@ function renderCompliance() {
 }
 function renderComplianceEvidence() {
   const rows=complianceMatrix(state), items=state.complianceEvidence||[], readonly=complianceReadonly();
-  $("content").innerHTML='<h1>Archivio evidenze</h1><p class="muted">Cataloga riferimenti documentali collegati ai controlli. Non caricare dati personali o segreti nei riferimenti. I file originali restano nel tuo archivio autorizzato.</p>'+
-    (readonly?'':'<div class="card compliance-work"><h2>Nuova evidenza</h2><form id="evidenceForm"><label>Controllo<select name="key" required><option value="">Seleziona controllo</option>'+rows.map(r=>'<option value="'+esc(r.key)+'">'+esc(r.systemName+' · '+r.label)+'</option>').join("")+'</select></label><div class="compliance-fields"><label>Titolo<input name="title" maxlength="150" required placeholder="Es. Verbale di formazione"></label><label>Data<input name="date" type="date" required></label></div><label>Riferimento documento<input name="reference" maxlength="2000" required placeholder="Es. ID documento, percorso interno o URL"></label><label>Note<textarea name="note" maxlength="2000" rows="3"></textarea></label><button type="submit">Registra evidenza</button></form></div>')+
+  $("content").innerHTML='<h1>Archivio evidenze</h1><p class="muted">Cataloga riferimenti documentali e piccoli PDF collegati ai controlli. Usa soltanto documenti autorizzati, evita dati personali non necessari e proteggi le copie JSON.</p>'+
+    (readonly?'':'<div class="card compliance-work"><h2>Nuova evidenza</h2><form id="evidenceForm"><label>Controllo<select name="key" required><option value="">Seleziona controllo</option>'+rows.map(r=>'<option value="'+esc(r.key)+'">'+esc(r.systemName+' · '+r.label)+'</option>').join("")+'</select></label><div class="compliance-fields"><label>Titolo<input name="title" maxlength="150" required placeholder="Es. Verbale di formazione"></label><label>Data<input name="date" type="date" required></label></div><label>Riferimento documento<input name="reference" maxlength="2000" placeholder="Es. ID documento, percorso interno o URL"></label><div class="backup-file-picker"><span class="org-logo-label">Allegato PDF (facoltativo)</span><div class="org-logo-controls"><button type="button" class="org-logo-upload" id="evidencePdfChoose" aria-describedby="evidencePdfHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>Carica PDF</span></button><span id="evidencePdfName" class="org-logo-filename" role="status">Nessun file selezionato</span></div><input type="file" name="pdf" accept=".pdf,application/pdf" aria-label="Allegato PDF" hidden><small id="evidencePdfHelp" class="muted">PDF · massimo 256 KB. Per documenti più grandi inserisci un riferimento. Limite workspace: 1 MB.</small></div><p id="evidenceFormNotice" role="status"></p><label>Note<textarea name="note" maxlength="2000" rows="3"></textarea></label><button type="submit">Registra evidenza</button></form></div>')+
     '<div class="card"><h2>Evidenze registrate</h2><p id="evidenceNotice" role="status"></p><div class="compliance-evidence-list">'+items.map((e,i)=>{
       const row=rows.find(r=>r.key===e.key);
-      return '<article class="compliance-row"><div class="compliance-row-head"><div><small>'+esc(row?row.systemName+' · '+row.label:'Controllo storico o non più presente')+'</small><h3>'+esc(e.title)+'</h3></div><span class="pill">'+esc(e.date)+'</span></div><p>Riferimento: '+esc(e.reference)+'</p><p class="muted">'+esc(e.note)+'</p>'+(!readonly?'<button class="secondary" type="button" data-remove-evidence="'+i+'">Rimuovi evidenza</button>':'')+'</article>';
+      return '<article class="compliance-row"><div class="compliance-row-head"><div><small>'+esc(row?row.systemName+' · '+row.label:'Controllo storico o non più presente')+'</small><h3>'+esc(e.title)+'</h3></div><span class="pill">'+esc(e.date)+'</span></div><p>Riferimento: '+esc(e.reference)+'</p><p class="muted">'+esc(e.note)+'</p>'+(e.pdfName?'<button type="button" class="secondary" data-download-evidence="'+i+'">Scarica '+esc(e.pdfName)+'</button> ':'')+(!readonly?'<button class="secondary" type="button" data-remove-evidence="'+i+'">Rimuovi evidenza</button>':'')+'</article>';
     }).join("")+'</div>'+(!items.length?'<p class="muted">Nessuna evidenza registrata.</p>':'')+'</div>';
-  if($("evidenceForm")) $("evidenceForm").onsubmit=e=>{
-    e.preventDefault(); if(complianceReadonly())return;
-    const d=Object.fromEntries(new FormData(e.target));if(!rows.some(r=>r.key===d.key)||!d.title.trim()||!d.reference.trim())return;
-    const entry={id:crypto.randomUUID(),key:d.key,title:d.title.trim(),reference:d.reference.trim(),date:d.date,note:d.note.trim()};
-    if(saveComplianceChanges({complianceEvidence:[...items,entry]})){render();$("evidenceNotice").textContent="Evidenza registrata.";}
-  };
+  if($("evidenceForm")) {
+    const form=$("evidenceForm"), input=form.elements.pdf, choose=$("evidencePdfChoose"), notice=$("evidenceFormNotice");
+    choose.onclick=()=>input.click();
+    input.onchange=()=>{$("evidencePdfName").textContent=input.files[0]?.name||"Nessun file selezionato";notice.textContent="";};
+    form.onsubmit=async e=>{
+      e.preventDefault(); if(complianceReadonly())return;
+      const d=Object.fromEntries(new FormData(form)), file=input.files[0], org=current, workspace=state, submit=form.querySelector('button[type="submit"]');
+      if(!rows.some(r=>r.key===d.key)||!d.title.trim()||(!d.reference.trim()&&!file)){notice.textContent="Indica titolo, controllo e un riferimento oppure un PDF.";return;}
+      submit.disabled=true;choose.disabled=true;
+      try{
+        const entry={id:crypto.randomUUID(),key:d.key,title:d.title.trim(),reference:d.reference.trim()||file.name,date:d.date,note:d.note.trim()};
+        if(file){
+          if(file.size>evidencePdfMaxBytes||file.name.length>200||!/\.pdf$/i.test(file.name))throw new Error("Seleziona un PDF di massimo 256 KB.");
+          const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+          for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
+          entry.pdfData="data:application/pdf;base64,"+btoa(binary);entry.pdfName=file.name;
+          if(!validEvidencePdf(entry.pdfData))throw new Error("Il file non ha un’intestazione PDF valida.");
+        }
+        if(current!==org||state!==workspace||!form.isConnected||complianceReadonly())return;
+        if(saveComplianceChanges({complianceEvidence:[...(state.complianceEvidence||[]),entry]})){render();$("evidenceNotice").textContent="Evidenza registrata.";}
+      }catch(error){if(form.isConnected)notice.textContent=error.message||"Impossibile leggere l’allegato.";}
+      finally{submit.disabled=false;choose.disabled=false;}
+    };
+  }
+  document.querySelectorAll("[data-download-evidence]").forEach(b=>b.onclick=()=>{
+    const item=items[Number(b.dataset.downloadEvidence)];if(!item||!validEvidencePdf(item.pdfData))return;
+    const bytes=Uint8Array.from(atob(item.pdfData.split(",")[1]),c=>c.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const a=document.createElement("a");
+    a.href=url;a.download=item.pdfName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
   document.querySelectorAll("[data-remove-evidence]").forEach(b=>b.onclick=()=>{
     if(complianceReadonly()||!confirm("Rimuovere questo riferimento? Le verifiche senza evidenze torneranno da verificare."))return;
     const item=items[Number(b.dataset.removeEvidence)];if(!item)return;
@@ -1600,7 +1624,7 @@ function exportComplianceDossier() {
     section("5. Piano d’azione",group("tasks"))+
     section("6. Registro formazione",group("training"))+
     section("7. Policy interna",'<p class="pre">'+esc(state.policyDraft||policyTemplate())+'</p>')+
-    section("8. Archivio evidenze",table(["Controllo","Titolo / data","Riferimento","Note"],items.map(e=>{const r=rows.find(x=>x.key===e.key);return [r?r.systemName+" · "+r.label:"Storico / non presente",e.title+" · "+e.date,e.reference,e.note]})))+
+    section("8. Archivio evidenze",table(["Controllo","Titolo / data","Riferimento","Note"],items.map(e=>{const r=rows.find(x=>x.key===e.key);return [r?r.systemName+" · "+r.label:"Storico / non presente",e.title+" · "+e.date,e.reference+(e.pdfName?" · Allegato: "+e.pdfName:""),e.note]})))+
     section("9. Monitoraggio e riesame",table(["Sistema","Responsabile","Data riesame"],state.systems.map(s=>[s.name,s.assessment?.owner,s.assessment?.review])))+
     section("10. Fonti e limiti",'<p>Regolamento (UE) 2024/1689 e modifiche. Verificare condizioni, eccezioni, date e ruolo. Il fascicolo rappresenta le informazioni registrate e non certifica la conformità.</p><p>'+esc(sources.law)+'<br>'+esc(sources.timeline)+'</p>');
   w.document.write('<!doctype html><html lang="it"><meta charset="utf-8"><title>Fascicolo AI Act</title><style>body{font:12px system-ui;color:#30264C;padding:20px}h1{font-size:28px}h2{font-size:17px;margin-top:24px;break-after:avoid}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #E5DDF5;padding:7px;text-align:left;overflow-wrap:anywhere;vertical-align:top}th{background:#F2ECFA}tr{break-inside:avoid}thead{display:table-header-group}.pre{white-space:pre-wrap;overflow-wrap:anywhere}@page{size:A4 landscape;margin:12mm}@media print{body{padding:0}}</style>'+printOrganizationLogo()+'<h1>Fascicolo AI Act</h1><p>'+esc(current.name)+' · '+esc(new Date().toLocaleDateString("it-IT"))+'</p><p>Report operativo — non certificazione di conformità.</p>'+body+'</html>');

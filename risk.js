@@ -325,7 +325,7 @@ export function complianceMatrix(workspace) {
       const record = checks.find(x=>x?.key === key);
       const linked = evidence.filter(x=>x?.key === key);
       let status = complianceStatuses.includes(record?.status) ? record.status : "Da verificare";
-      if (["Verificata","Non applicabile"].includes(status) && (!record?.reason?.trim() || (status === "Verificata" && !linked.length))) status = "Da verificare";
+      if (["Verificata","Non applicabile"].includes(status) && (!record?.reason?.trim() || !record?.owner?.trim() || (status === "Verificata" && !linked.length))) status = "Da verificare";
       // Unresolved screening and prohibited practices always remain visible as blockers.
       const blocked = (!assessed && c.id === "scope") || (role === "unknown" && c.id === "role") || c.id === "prohibition";
       if (blocked && ["Verificata","Non applicabile"].includes(status)) status = "Da verificare";
@@ -347,6 +347,13 @@ export function complianceSummary(workspace) {
     tasks:(workspace?.tasks || []).length,doneTasks:(workspace?.tasks || []).filter(t=>t?.status === "Completata").length,
     training:(workspace?.training || []).length,evidence:(workspace?.complianceEvidence || []).length};
 }
+export const evidencePdfMaxBytes = 256 * 1024;
+export function validEvidencePdf(value) {
+  if (typeof value !== "string" || value.length > Math.ceil(evidencePdfMaxBytes/3)*4+28) return false;
+  const m = value.match(/^data:application\/pdf;base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!m) return false;
+  try { const bytes=atob(m[1]); return bytes.length <= evidencePdfMaxBytes && bytes.startsWith("%PDF-"); } catch { return false; }
+}
 export function validComplianceData(data) {
   if (!data || typeof data !== "object") return false;
   const text = (v,max) => typeof v === "string" && v.length <= max;
@@ -354,6 +361,6 @@ export function validComplianceData(data) {
   const unique = (name,key) => !data[name] || new Set(data[name].map(x=>x[key])).size === data[name].length;
   return rows("complianceChecks",x=>text(x.key,5000) && complianceStatuses.includes(x.status) && text(x.owner,150) && text(x.date,10) && text(x.reason,2000)) &&
     unique("complianceChecks","key") &&
-    rows("complianceEvidence",x=>text(x.id,100) && text(x.key,5000) && text(x.title,150) && x.title.trim() && text(x.reference,2000) && x.reference.trim() && text(x.date,10) && text(x.note,2000)) &&
+    rows("complianceEvidence",x=>text(x.id,100) && text(x.key,5000) && text(x.title,150) && x.title.trim() && text(x.reference,2000) && x.reference.trim() && text(x.date,10) && text(x.note,2000) && ((x.pdfData === undefined && x.pdfName === undefined) || (text(x.pdfName,200) && /\.pdf$/i.test(x.pdfName) && validEvidencePdf(x.pdfData)))) &&
     unique("complianceEvidence","id");
 }
