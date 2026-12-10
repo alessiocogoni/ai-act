@@ -562,3 +562,7 @@ body>main,body.collapsed>main{margin-left:0;width:100%;min-width:0}
 @media(max-width:620px){.executive-charts{grid-template-columns:minmax(0,1fr)}.executive-kpis{gap:9px;margin-bottom:14px}#content .executive-kpi{padding:12px;gap:6px}.executive-kpi-caption{font-size:10px}.executive-ring-layout{grid-template-columns:minmax(90px,.8fr) minmax(0,1.2fr);gap:10px}.executive-bottom .priority-grid{grid-template-columns:1fr}}
 @media(max-width:350px){.executive-ring-layout{grid-template-columns:1fr}.executive-ring{max-width:120px}.executive-kpi-value{font-size:22px}}
 @media(prefers-reduced-motion:reduce){#content .executive-kpi{transition:none}}
+
+/* Strict guided journey: future stages stay out of navigation until prerequisites are met. */
+#primaryNav button[hidden]{display:none!important}
+#primaryNav button[aria-disabled="true"]{display:none!important}
