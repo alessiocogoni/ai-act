@@ -94,6 +94,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
     throw new Error("La visura deve contenere al massimo " + MAX_PAGES + " pagine.");
   }
   let text = "";
+  let usedOCR = false;
   const pages = Math.min(pdf.numPages, MAX_OCR_PAGES);
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
@@ -102,6 +103,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
   }
   let extracted = extractVisuraData(text);
   if (Object.keys(extracted).length < 2 && pages > 0) {
+    usedOCR = true;
     onProgress("PDF senza testo selezionabile: avvio OCR in italiano nel browser…");
     const Tesseract = await loadTesseract();
     const worker = await Tesseract.createWorker("ita", 1, {
@@ -139,7 +141,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
   return {
     values: extracted,
     pages: pdf.numPages,
-    method: text === "" ? "unknown" : (extracted ? "pdf-text-or-ocr" : "unknown"),
+    method: usedOCR ? "ocr" : "pdf-text",
     extractedAt: new Date().toISOString(),
   };
 }
