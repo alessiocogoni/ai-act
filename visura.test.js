@@ -38,3 +38,37 @@ test("does not invent values when a field is absent", () => {
 test("returns no fields for unrelated or unreadable text", () => {
   assert.deepEqual(extractVisuraData("Documento non leggibile"), {});
 });
+
+
+test("extracts fields from the two-column layout used by the uploaded Chamber of Commerce visura", () => {
+  const text = [
+    "AIO ACT S.R.L.                                                        DATI ANAGRAFICI",
+    "Indirizzo Sede legale              SIAMAGGIORE (OR) VIA",
+    "DELLE MIMOSE 3 CAP 09070",
+    "Domicilio digitale/PEC             aioact@pec.it",
+    "Numero REA                         OR - 372840",
+    "Codice fiscale e n.iscr. al        01294720956",
+    "Registro Imprese",
+    "Partita IVA                        01294720956",
+    "Forma giuridica                    societa' a responsabilita' limitata",
+    "Data atto di costituzione          21/03/2026",
+    "Data iscrizione                    21/04/2026",
+    "informazioni costitutive           Denominazione: AIO ACT S.R.L.",
+    "Classificazione ATECO 2025         Codice: 62.10.00 - attività di programmazione informatica"
+  ].join("\\n");
+  const result = extractVisuraData(text);
+  assert.equal(result.name, "AIO ACT S.R.L.");
+  assert.equal(result.displayName, "AIO ACT S.R.L.");
+  assert.equal(result.vat, "01294720956");
+  assert.equal(result.fiscalCode, "01294720956");
+  assert.equal(result.pec, "aioact@pec.it");
+  assert.equal(result.legalForm, "societa' a responsabilita' limitata");
+  assert.equal(result.rea, "OR-372840");
+  assert.equal(result.ateco, "62.10.00");
+  assert.equal(result.registrationDate, "2026-04-21");
+  assert.equal(result.incorporationDate, "2026-03-21");
+  assert.equal(result.city, "SIAMAGGIORE");
+  assert.equal(result.province, "OR");
+  assert.equal(result.address, "VIA DELLE MIMOSE 3");
+  assert.equal(result.postalCode, "09070");
+});
