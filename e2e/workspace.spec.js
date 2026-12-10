@@ -125,6 +125,7 @@ test("registration UI, email verification, account menu and server organization 
   await page.locator('#profileform [name="sector"]').fill("Servizi");
   await page.locator('#profileform [name="visura"]').setInputFiles({name:"visura.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\n%%EOF")});
   await expect(page.locator("#visuraStatus")).toContainText("da salvare");
+  await expect(page.locator("#visuraAnalysisStatus")).toContainText("Il PDF può comunque essere conservato.");
   await page.getByRole("button",{name:"Salva profilo"}).click();
   await page.getByRole("button",{name:"Salva modifiche sul server"}).click();
   await expect(page.locator("#accountStatus")).toContainText("Salvataggio completato.");
