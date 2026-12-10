@@ -700,7 +700,7 @@ function renderExtra() {
       drop = $("visuraDrop"),
       status = $("visuraStatus");
     let pending = null,
-      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false, analysisSequence = 0, extractedVisura = null;
+      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false, analysisSequence = 0, extractedVisura = null, analysisBusy = false;
     const logoNotice = $("orgLogoNotice");
     const logoPreview = $("orgLogoPreview");
     const logoChooseText = $("orgLogoChooseText");
@@ -745,6 +745,7 @@ function renderExtra() {
     async function choose(file) {
       if (!file) return;
       const sequence = ++analysisSequence;
+      analysisBusy = false;
       pending = null;
       analysisStatus.textContent = "Verifica del documento…";
       extractedPanel.hidden = true;
@@ -761,18 +762,21 @@ function renderExtra() {
       delete target.visuraExtraction;
       status.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KB · da salvare";
       $("visuraRemove").hidden = false;
+      analysisBusy = true;
       try {
         const result = await readVisuraPdf(file, message => {
           if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = message;
         });
         if (sequence !== analysisSequence || !form.isConnected) return;
+        analysisBusy = false;
         extractedVisura = result;
-        target.visuraExtraction = { extractedAt: result.extractedAt, method: result.method, pages: result.pages, values: result.values };
+        target.visuraExtraction = { status: "unverified", extractedAt: result.extractedAt, method: result.method, pages: result.pages, values: result.values };
         extractedPanel.hidden = false;
         extractedSummary.textContent = Object.entries(result.values).map(([key, value]) => key + ": " + value).join(" · ");
         applyExtractedValues(false);
         analysisStatus.textContent += " Estrazione completata: " + Object.keys(result.values).length + " informazioni individuate. Verifica prima di salvare.";
       } catch (error) {
+        if (sequence === analysisSequence) analysisBusy = false;
         if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = (error.message || "Impossibile analizzare la visura.") + " Il PDF può comunque essere conservato.";
       }
     }
@@ -789,6 +793,7 @@ function renderExtra() {
     };
     $("visuraRemove").onclick = () => {
       analysisSequence++;
+      analysisBusy = false;
       pending = null;
       extractedVisura = null;
       delete target.visuraExtraction;
@@ -811,6 +816,7 @@ function renderExtra() {
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (current !== target || (managed && current.role === "viewer")) return;
+      if (analysisBusy) {analysisStatus.textContent="Attendi il completamento dell’analisi della visura prima di salvare.";return;}
       if (logoReading) {logoNotice.textContent="Attendi la lettura del logo prima di salvare.";return;}
       if (!form.elements.name.value.trim()) { alert("Inserisci una denominazione valida."); return; }
       let f = new FormData(form),
@@ -825,7 +831,7 @@ function renderExtra() {
             reader.readAsDataURL(file);
           });
           target.visura = file.name;
-          if (extractedVisura) target.visuraExtraction = { extractedAt: extractedVisura.extractedAt, method: extractedVisura.method, pages: extractedVisura.pages, values: extractedVisura.values };
+          if (extractedVisura) target.visuraExtraction = { status: "unverified", extractedAt: extractedVisura.extractedAt, method: extractedVisura.method, pages: extractedVisura.pages, values: extractedVisura.values };
         } else if (removed) {
           delete target.visura;
           delete target.visuraData;
