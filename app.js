@@ -752,7 +752,7 @@ function renderExtra() {
       extractedVisura = null;
       const header = await file.slice(0, 5).text();
       if (!form.isConnected || sequence !== analysisSequence) return;
-      if (!/\\.pdf$/i.test(file.name) || header !== "%PDF-" || file.size > 2 * 1024 * 1024) {
+      if (!/\.pdf$/i.test(file.name) || header !== "%PDF-" || file.size > 2 * 1024 * 1024) {
         pending = null;
         analysisStatus.textContent = "Seleziona un PDF valido non superiore a 2 MB.";
         return;
