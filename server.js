@@ -160,7 +160,7 @@ function normalizeWorkspace(value, id) {
   }
   if (value.visuraExtraction != null) {
     const extraction = value.visuraExtraction;
-    const allowed = new Set(["name", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "email", "pec"]);
+    const allowed = new Set(["name", "displayName", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "email", "pec"]);
     if (!extraction || typeof extraction !== "object" || Array.isArray(extraction) || typeof extraction.extractedAt !== "string" || !Number.isFinite(Date.parse(extraction.extractedAt)) || !extraction.values || typeof extraction.values !== "object" || Array.isArray(extraction.values) || Object.entries(extraction.values).some(([key, item]) => !allowed.has(key) || typeof item !== "string" || item.length > 500)) throw error(400, "Metadati di estrazione visura non validi.");
     payload.visuraExtraction = { status: "unverified", extractedAt: extraction.extractedAt, method: ["pdf-text-or-ocr", "pdf-text", "ocr"].includes(extraction.method) ? extraction.method : "pdf-text-or-ocr", pages: Number.isInteger(extraction.pages) ? Math.min(Math.max(extraction.pages, 1), 30) : 1, values: extraction.values };
   }
