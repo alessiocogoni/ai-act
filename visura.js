@@ -127,7 +127,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
         const context = canvas.getContext("2d", { alpha: false });
         await page.render({ canvasContext: context, viewport }).promise;
         const result = await worker.recognize(canvas);
-        ocrText += result.data.text + "\\n";
+        ocrText += result.data.text + "\n";
         canvas.width = canvas.height = 0;
       }
       const ocrValues = extractVisuraData(ocrText);
