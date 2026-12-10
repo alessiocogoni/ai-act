@@ -191,6 +191,10 @@ function applyJourneyAccess() {
     if (locked) button.title = "Completa prima la tappa precedente";
     else button.removeAttribute("title");
   });
+  document.querySelectorAll("#primaryNav details").forEach(group => {
+    const links = [...group.querySelectorAll("button[data-page]")];
+    group.hidden = links.length > 0 && links.every(button => button.hidden);
+  });
 }
 function go(p, system = "") {
   if (!Object.prototype.hasOwnProperty.call(titles, p)) return;
@@ -2509,6 +2513,7 @@ async function runForm(form, action) {
 function render() {
   closeFloatingMenu();
   accountUI.renderBar();
+  applyJourneyAccess();
   if (!current.id && page !== "settings") {
     const section = titles[page] || "Dashboard";
     if (page === "dashboard") {
