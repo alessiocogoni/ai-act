@@ -96,6 +96,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
   const pageCount = pdf.numPages;
   let text = "";
   let usedOCR = false;
+  let warning = "";
   const pages = Math.min(pdf.numPages, MAX_OCR_PAGES);
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
@@ -103,19 +104,19 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
     text += content.items.map(item => item.str + (item.hasEOL ? "\n" : " ")).join("") + "\n";
   }
   let extracted = extractVisuraData(text);
-  if (Object.keys(extracted).length < 2 && pages > 0) {
-    usedOCR = true;
-    onProgress("PDF senza testo selezionabile: avvio OCR in italiano nel browser…");
-    const Tesseract = await loadTesseract();
-    const worker = await Tesseract.createWorker("ita", 1, {
-      logger: message => {
-        if (message.status === "recognizing text") onProgress("Riconoscimento testo: " + Math.round((message.progress || 0) * 100) + "%");
-      },
-      workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@" + TESSERACT_VERSION + "/dist/worker.min.js",
-      corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
-      langPath: "https://tessdata.projectnaptha.com/4.0.0",
-    });
+  if (Object.keys(extracted).length < 4 && pages > 0) {
+    onProgress("PDF senza testo selezionabile o incompleto: avvio OCR in italiano nel browser…");
+    let worker;
     try {
+      const Tesseract = await loadTesseract();
+      worker = await Tesseract.createWorker("ita", 1, {
+        logger: message => {
+          if (message.status === "recognizing text") onProgress("Riconoscimento testo: " + Math.round((message.progress || 0) * 100) + "%");
+        },
+        workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@" + TESSERACT_VERSION + "/dist/worker.min.js",
+        corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
+        langPath: "https://tessdata.projectnaptha.com/4.0.0",
+      });
       let ocrText = "";
       for (let pageNumber = 1; pageNumber <= pages; pageNumber++) {
         const page = await pdf.getPage(pageNumber);
@@ -126,13 +127,20 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
         const context = canvas.getContext("2d", { alpha: false });
         await page.render({ canvasContext: context, viewport }).promise;
         const result = await worker.recognize(canvas);
-        ocrText += result.data.text + "\n";
+        ocrText += result.data.text + "\\n";
         canvas.width = canvas.height = 0;
       }
-      text = ocrText;
-      extracted = { ...extracted, ...extractVisuraData(text) };
+      const ocrValues = extractVisuraData(ocrText);
+      extracted = { ...extracted, ...ocrValues };
+      usedOCR = true;
+    } catch (error) {
+      if (!Object.keys(extracted).length) {
+        await pdf.destroy();
+        throw new Error("OCR non disponibile o non riuscito. Verifica la connessione e riprova: " + (error.message || "errore di lettura"));
+      }
+      warning = "OCR non disponibile: sono stati mantenuti soltanto i dati leggibili nel testo del PDF.";
     } finally {
-      await worker.terminate();
+      await worker?.terminate();
     }
   }
   await pdf.destroy();
@@ -143,6 +151,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
     values: extracted,
     pages: pageCount,
     method: usedOCR ? "ocr" : "pdf-text",
+    warning,
     extractedAt: new Date().toISOString(),
   };
 }
