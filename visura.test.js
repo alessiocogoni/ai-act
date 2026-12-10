@@ -17,6 +17,7 @@ test("extracts common Italian company registry fields from selectable PDF text",
   ].join("\n");
   const result = extractVisuraData(text);
   assert.equal(result.name, "ALFA SERVIZI SRL");
+  assert.equal(result.displayName, "ALFA SERVIZI SRL");
   assert.equal(result.vat, "01234567890");
   assert.equal(result.fiscalCode, "01234567890");
   assert.equal(result.legalForm, "SOCIETA' A RESPONSABILITA' LIMITATA");
@@ -31,7 +32,7 @@ test("extracts common Italian company registry fields from selectable PDF text",
 
 test("does not invent values when a field is absent", () => {
   const result = extractVisuraData("Denominazione: BETA SRL\nPartita IVA: 12345678901");
-  assert.deepEqual(result, { name: "BETA SRL", vat: "12345678901" });
+  assert.deepEqual(result, { name: "BETA SRL", displayName: "BETA SRL", vat: "12345678901" });
 });
 
 test("returns no fields for unrelated or unreadable text", () => {
