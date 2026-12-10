@@ -18,7 +18,7 @@ const labelAliases = {
   email: ["Indirizzo e-mail", "Indirizzo email", "E-mail", "Email"],
   legalForm: ["Forma giuridica", "Natura giuridica", "Tipo impresa"],
   rea: ["Numero REA", "REA"],
-  ateco: ["Codice ATECO", "Attività prevalente - Codice ATECO", "Attivita prevalente - Codice ATECO"],
+  ateco: ["Codice ATECO", "Classificazione ATECO 2025", "Attività prevalente - Codice ATECO", "Attivita prevalente - Codice ATECO"],
   registrationDate: ["Data iscrizione", "Data di iscrizione", "Iscritta al Registro Imprese", "Data costituzione", "Data di costituzione", "Costituita il"],
   address: ["Indirizzo sede legale", "Sede legale", "Indirizzo"],
   postalCode: ["CAP"],
