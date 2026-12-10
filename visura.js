@@ -89,17 +89,12 @@ function extractVisuraData(rawText) {
   // The UI exposes the registered company name in two separate fields.
   values.displayName = values.name;
   // Chamber of Commerce PDFs often use two-column tables without colons.
-  const registryAddress = firstMatch(text, [
-    /Indirizzo\s+Sede\s+legale\s+([A-ZÀ-Ü][A-ZÀ-Ü' ]{2,50}\s+\([A-Z]{2}\)\s+VIA\s+[^\n]{2,100})/i
-  ]);
+  const registryAddress = text.match(/Indirizzo\s+Sede\s+legale\s+([A-ZÀ-Ü][A-ZÀ-Ü' ]{2,50})\s+\\(([A-Z]{2})\\)\s+VIA\s+([\\s\\S]{2,100}?)\\s+CAP\s+(\\d{5})/i);
   if (registryAddress) {
-    const cityMatch = registryAddress.match(/^([A-ZÀ-Ü' ]+)\s+\(([A-Z]{2})\)\s+(VIA\s+.+?)(?:\s+CAP\s+(\d{5}))?$/i);
-    if (cityMatch) {
-      values.city = clean(cityMatch[1]);
-      values.province = cityMatch[2].toUpperCase();
-      values.address = clean(cityMatch[3]);
-      if (cityMatch[4]) values.postalCode = cityMatch[4];
-    }
+    values.city = clean(registryAddress[1]);
+    values.province = registryAddress[2].toUpperCase();
+    values.address = clean("VIA " + registryAddress[3]).replace(/\\s+/g, " ").trim();
+    values.postalCode = registryAddress[4];
   }
   values.incorporationDate = normalizeDate(firstMatch(text, [
     /Data\s+atto\s+di\s+costituzione\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i,
