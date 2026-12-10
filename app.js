@@ -745,6 +745,7 @@ function renderExtra() {
     async function choose(file) {
       if (!file) return;
       const sequence = ++analysisSequence;
+      pending = null;
       analysisStatus.textContent = "Verifica del documento…";
       extractedPanel.hidden = true;
       extractedVisura = null;
@@ -757,6 +758,7 @@ function renderExtra() {
       }
       pending = file;
       removed = false;
+      delete target.visuraExtraction;
       status.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KB · da salvare";
       $("visuraRemove").hidden = false;
       try {
