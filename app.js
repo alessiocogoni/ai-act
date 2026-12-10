@@ -166,7 +166,15 @@ function journeyAccess(requestedPage) {
   return requestedIndex <= frontier ? { allowed: true } : { allowed: false, redirect: j.steps[frontier] };
 }
 function applyJourneyAccess() {
-  if (!current?.id) return;
+  if (!current?.id) {
+    document.querySelectorAll("#primaryNav button[data-page]").forEach(button => {
+      const locked = !["dashboard", "settings"].includes(button.dataset.page);
+      button.hidden = locked;
+      button.disabled = locked;
+      button.setAttribute("aria-disabled", String(locked));
+    });
+    return;
+  }
   const j = journeyProgress(current);
   const firstIncomplete = j.steps.findIndex(step => !step.ready);
   const frontier = firstIncomplete < 0 ? j.steps.length - 1 : firstIncomplete;
