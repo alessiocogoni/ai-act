@@ -20,13 +20,13 @@ test("extracts common Italian company registry fields from selectable PDF text",
   assert.equal(result.vat, "01234567890");
   assert.equal(result.fiscalCode, "01234567890");
   assert.equal(result.legalForm, "SOCIETA' A RESPONSABILITA' LIMITATA");
-  assert.equal(result.rea, "CA - 123456");
+  assert.equal(result.rea, "CA-123456");
   assert.equal(result.address, "VIA ROMA 10, 09100 CAGLIARI (CA)");
   assert.equal(result.postalCode, "09100");
   assert.equal(result.province, "CA");
   assert.equal(result.pec, "alfa@examplepec.it");
   assert.equal(result.ateco, "62.01.00");
-  assert.equal(result.registrationDate, "12/03/2018");
+  assert.equal(result.registrationDate, "2018-03-12");
 });
 
 test("does not invent values when a field is absent", () => {
