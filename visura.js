@@ -39,7 +39,7 @@ function lineValue(text, labels, max = 180) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!labelRe.test(line)) continue;
-    let value = clean(line.replace(labelRe, "").replace(/^\\s*[:：–—-]\\s*/, ""));
+    let value = clean(line.replace(labelRe, "").replace(/^\s*[:：–—-]\s*/, ""));
     if (value && !nonValue.test(value)) {
       // A PDF row can contain two adjacent columns. Do not absorb the next field.
       const nextLabel = allLabels.map(escapeRegExp).join("|");
@@ -53,7 +53,7 @@ function lineValue(text, labels, max = 180) {
     }
   }
   // Some PDF generators flatten the page into a single text line.
-  const flat = clean(text).replace(/\\s+/g, " ");
+  const flat = clean(text).replace(/\s+/g, " ");
   const re = new RegExp("(?:^|\\s)(?:" + alternatives + ")\\s*[:：–—-]?\\s+([^]{2," + max + "}?)(?=\\s+(?:" + allLabels.map(escapeRegExp).join("|") + ")\\b|$)", "i");
   const match = flat.match(re);
   const value = clean(match?.[1] || "");
