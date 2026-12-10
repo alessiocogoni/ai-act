@@ -3,6 +3,7 @@ import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, a
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
 import { journeyProgress } from "./journey.js?v=guided-20261203";
+import { journeyPageAliases, resolveJourneyAccess, journeyNavigationState } from "./journey-access.js?v=guided-access-20261210";
 import { dashboardSnapshot } from "./dashboard.js?v=executive-20261203";
 
 const $ = (id) => document.getElementById(id),
@@ -153,38 +154,14 @@ const titles = {
   compliance: "Compliance e gap analysis",
   evidence: "Archivio evidenze",
 };
-// Enforce progressive disclosure at the navigation boundary, not only in the UI.
-const journeyPageAliases = { evidence: "docs" };
+// Keep journey navigation policy pure and independently testable.
 function journeyAccess(requestedPage) {
-  if (!current?.id || ["dashboard", "settings", "advisor"].includes(requestedPage)) return { allowed: true };
-  const j = journeyProgress(current);
-  const targetPage = journeyPageAliases[requestedPage] || requestedPage;
-  const requestedIndex = j.steps.findIndex(step => step.page === targetPage);
-  const firstIncomplete = j.steps.findIndex(step => !step.ready);
-  const frontier = firstIncomplete < 0 ? j.steps.length - 1 : firstIncomplete;
-  if (requestedIndex < 0) return firstIncomplete < 0 ? { allowed: true } : { allowed: false, redirect: j.steps[frontier] };
-  return requestedIndex <= frontier ? { allowed: true } : { allowed: false, redirect: j.steps[frontier] };
+  return resolveJourneyAccess(requestedPage, current, journeyProgress(current));
 }
 function applyJourneyAccess() {
-  if (!current?.id) {
-    document.querySelectorAll("#primaryNav button[data-page]").forEach(button => {
-      const locked = !["dashboard", "settings"].includes(button.dataset.page);
-      button.hidden = locked;
-      button.disabled = locked;
-      button.setAttribute("aria-disabled", String(locked));
-    });
-    return;
-  }
-  const j = journeyProgress(current);
-  const firstIncomplete = j.steps.findIndex(step => !step.ready);
-  const frontier = firstIncomplete < 0 ? j.steps.length - 1 : firstIncomplete;
-  const byPage = new Map(j.steps.map((step, index) => [step.page, index]));
+  const isLocked = journeyNavigationState(journeyProgress(current), current);
   document.querySelectorAll("#primaryNav button[data-page]").forEach(button => {
-    const name = journeyPageAliases[button.dataset.page] || button.dataset.page;
-    const index = byPage.get(name);
-    const locked = index === undefined
-      ? (!["dashboard", "settings", "advisor"].includes(button.dataset.page) && firstIncomplete >= 0)
-      : index > frontier;
+    const locked = isLocked(button.dataset.page);
     button.hidden = locked;
     button.disabled = locked;
     button.setAttribute("aria-disabled", String(locked));
