@@ -732,14 +732,26 @@ function renderExtra() {
     const profileKeys = ["name", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "address", "postalCode", "city", "province", "country", "email", "pec"];
     function applyExtractedValues(overwrite = false) {
       if (!extractedVisura?.values) return;
-      let applied = 0, skipped = 0;
-      for (const [key, value] of Object.entries(extractedVisura.values)) {
-        if (!profileKeys.includes(key) || !form.elements[key] || !String(value).trim()) continue;
-        const input = form.elements[key];
-        if (overwrite || !String(input.value || "").trim()) { input.value = value; applied++; }
-        else if (input.value.trim() !== value.trim()) skipped++;
+      let applied = 0, skipped = 0, missing = [];
+      const entries = Object.entries(extractedVisura.values);
+      // The registry's legal denomination is shown in both the main company-name
+      // field and the profile identity field. Keep the two values synchronized.
+      if (extractedVisura.values.name && !extractedVisura.values.displayName) {
+        entries.push(["displayName", extractedVisura.values.name]);
       }
-      analysisStatus.textContent = applied + " campi compilati" + (skipped ? "; " + skipped + " campi già compilati lasciati invariati." : ". Controlla i valori e salva il profilo.");
+      for (const [key, value] of entries) {
+        if (!profileKeys.includes(key) || typeof value !== "string" || !value.trim()) continue;
+        const input = form.elements.namedItem(key);
+        if (!input || !("value" in input)) { missing.push(key); continue; }
+        const nextValue = value.trim();
+        const currentValue = String(input.value || "").trim();
+        if (overwrite || !currentValue) { input.value = nextValue; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); applied++; }
+        else if (currentValue !== nextValue) skipped++;
+      }
+      const details = [];
+      if (skipped) details.push(skipped + " campi già compilati lasciati invariati");
+      if (missing.length) details.push("campi non presenti nel modulo: " + missing.join(", "));
+      analysisStatus.textContent = applied + " campi compilati automaticamente" + (details.length ? " · " + details.join(" · ") : "") + ". Controlla i valori e salva il profilo.";
     }
     $("visuraApplyAll").onclick = () => applyExtractedValues(true);
     async function choose(file) {
