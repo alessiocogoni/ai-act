@@ -774,7 +774,7 @@ function renderExtra() {
         extractedPanel.hidden = false;
         extractedSummary.textContent = Object.entries(result.values).map(([key, value]) => key + ": " + value).join(" · ");
         applyExtractedValues(false);
-        analysisStatus.textContent += " Estrazione completata: " + Object.keys(result.values).length + " informazioni individuate. Verifica prima di salvare.";
+        analysisStatus.textContent += " Estrazione completata: " + Object.keys(result.values).length + " informazioni individuate. " + (result.warning ? result.warning + " " : "") + "Verifica prima di salvare.";
       } catch (error) {
         if (sequence === analysisSequence) analysisBusy = false;
         if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = (error.message || "Impossibile analizzare la visura.") + " Il PDF può comunque essere conservato.";
