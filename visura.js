@@ -85,6 +85,8 @@ function extractVisuraData(rawText) {
   const compact = text.replace(/[ \t]+/g, " ");
   const values = {};
   values.name = lineValue(text, labelAliases.name, 180);
+  // The UI exposes the registered company name in two separate fields.
+  values.displayName = values.name;
   values.vat = firstMatch(compact, [
     /(?:Partita\s+IVA|Partita\s+I\.?V\.?A\.?|P\.?\s*I\.?V\.?A\.?|Numero\s+IVA)\s*[:：]?\s*([0-9][0-9 .-]{8,16})/i
   ]).replace(/\D/g, "");
