@@ -117,7 +117,8 @@ function extractVisuraData(rawText) {
     /(?:Numero\s+REA|REA)\s*[:：]?\s*([A-Z]{2}\s*[-:]?\s*[0-9]{3,})/i
   ]).replace(/\s/g, "").toUpperCase();
   values.ateco = firstMatch(compact, [
-    /(?:Codice\s+ATECO(?:\s*20\d{2})?|Attivit[àa]\s+prevalente\s*[-:]?\s*Codice(?:\s+ATECO)?)\s*[:：]?\s*([0-9]{2}(?:\.[0-9]{1,4}){1,3})/i
+    /(?:Codice\s+ATECO(?:\s*20\d{2})?|Attivit[àa]\s+prevalente\s*[-:]?\s*Codice(?:\s+ATECO)?)\s*[:：]?\s*([0-9]{2}(?:\.[0-9]{1,4}){1,3})/i,
+    /Classificazione\s+ATECO\s+20\d{2}\s+Codice\s*[:：]?\s*([0-9]{2}(?:\.[0-9]{1,4}){1,3})/i
   ]);
   const rawDate = lineValue(text, labelAliases.registrationDate, 40) ||
     firstMatch(text, [/(?:Data\s+iscrizione|Data\s+di\s+iscrizione|Iscritta\s+al\s+Registro\s+Imprese|Data\s+costituzione|Data\s+di\s+costituzione|Costituita\s+il)\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i]);
