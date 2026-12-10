@@ -55,7 +55,7 @@ test("extracts fields from the two-column layout used by the uploaded Chamber of
     "Data iscrizione                    21/04/2026",
     "informazioni costitutive           Denominazione: AIO ACT S.R.L.",
     "Classificazione ATECO 2025         Codice: 62.10.00 - attività di programmazione informatica"
-  ].join("\\n");
+  ].join("\n");
   const result = extractVisuraData(text);
   assert.equal(result.name, "AIO ACT S.R.L.");
   assert.equal(result.displayName, "AIO ACT S.R.L.");
