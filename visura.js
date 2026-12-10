@@ -30,7 +30,7 @@ function extractVisuraData(rawText) {
   const text = String(rawText || "").replace(/\r/g, "\n").replace(/[\u00a0\u2007]/g, " ");
   const compact = text.replace(/[ \t]+/g, " ");
   const values = {};
-  values.name = labelValue(text, ["Denominazione", "Ragione sociale", "Nome impresa", "Denominazione\s+impresa"], 180);
+  values.name = labelValue(text, ["Denominazione", "Ragione sociale", "Nome impresa", "Denominazione impresa"], 180);
   values.vat = firstMatch(compact, [
     /(?:Partita\s+IVA|P\.\s*IVA|Partita\s+I\.V\.A\.)\s*[:：]?\s*([0-9]{11})/i,
     /(?:IVA)\s*[:：]\s*([0-9]{11})/i,
@@ -44,7 +44,7 @@ function extractVisuraData(rawText) {
   values.email = firstMatch(text, [
     /(?:Indirizzo\s+e-?mail|Email|E-mail)\s*[:：]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i,
   ]);
-  values.legalForm = labelValue(text, ["Forma\s+giuridica", "Natura\s+giuridica", "Tipo\s+impresa"], 120);
+  values.legalForm = labelValue(text, ["Forma giuridica", "Natura giuridica", "Tipo impresa"], 120);
   values.rea = firstMatch(compact, [
     /(?:Numero\s+REA|REA)\s*[:：]?\s*([A-Z]{2}\s*[-:]?\s*[0-9]{3,})/i,
   ]);
@@ -55,7 +55,7 @@ function extractVisuraData(rawText) {
     /(?:Data\s+iscrizione|Iscritta\s+al\s+Registro\s+Imprese|Data\s+di\s+iscrizione)\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i,
     /(?:Data\s+costituzione|Costituita\s+il)\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i,
   ]);
-  let address = labelValue(text, ["Indirizzo\s+sede\s+legale", "Sede\s+legale", "Indirizzo"], 220);
+  let address = labelValue(text, ["Indirizzo sede legale", "Sede legale", "Indirizzo"], 220);
   if (!address) {
     address = firstMatch(text, [/((?:VIA|VIALE|PIAZZA|CORSO|STRADA|LARGO|VICOLO)\s+[^\n]{5,130})/i]);
   }
@@ -93,6 +93,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
     await pdf.destroy();
     throw new Error("La visura deve contenere al massimo " + MAX_PAGES + " pagine.");
   }
+  const pageCount = pdf.numPages;
   let text = "";
   let usedOCR = false;
   const pages = Math.min(pdf.numPages, MAX_OCR_PAGES);
@@ -129,7 +130,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
         canvas.width = canvas.height = 0;
       }
       text = ocrText;
-      extracted = extractVisuraData(text);
+      extracted = { ...extracted, ...extractVisuraData(text) };
     } finally {
       await worker.terminate();
     }
@@ -140,7 +141,7 @@ export async function readVisuraPdf(file, onProgress = () => {}) {
   }
   return {
     values: extracted,
-    pages: pdf.numPages,
+    pages: pageCount,
     method: usedOCR ? "ocr" : "pdf-text",
     extractedAt: new Date().toISOString(),
   };
