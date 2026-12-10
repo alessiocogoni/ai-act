@@ -153,8 +153,44 @@ const titles = {
   compliance: "Compliance e gap analysis",
   evidence: "Archivio evidenze",
 };
+// Enforce progressive disclosure at the navigation boundary, not only in the UI.
+const journeyPageAliases = { evidence: "docs" };
+function journeyAccess(requestedPage) {
+  if (!current?.id || ["dashboard", "settings", "advisor"].includes(requestedPage)) return { allowed: true };
+  const j = journeyProgress(current);
+  const targetPage = journeyPageAliases[requestedPage] || requestedPage;
+  const requestedIndex = j.steps.findIndex(step => step.page === targetPage);
+  const firstIncomplete = j.steps.findIndex(step => !step.ready);
+  const frontier = firstIncomplete < 0 ? j.steps.length - 1 : firstIncomplete;
+  if (requestedIndex < 0) return firstIncomplete < 0 ? { allowed: true } : { allowed: false, redirect: j.steps[frontier] };
+  return requestedIndex <= frontier ? { allowed: true } : { allowed: false, redirect: j.steps[frontier] };
+}
+function applyJourneyAccess() {
+  if (!current?.id) return;
+  const j = journeyProgress(current);
+  const firstIncomplete = j.steps.findIndex(step => !step.ready);
+  const frontier = firstIncomplete < 0 ? j.steps.length - 1 : firstIncomplete;
+  const byPage = new Map(j.steps.map((step, index) => [step.page, index]));
+  document.querySelectorAll("#primaryNav button[data-page]").forEach(button => {
+    const name = journeyPageAliases[button.dataset.page] || button.dataset.page;
+    const index = byPage.get(name);
+    const locked = index === undefined
+      ? (!["dashboard", "settings", "advisor"].includes(button.dataset.page) && firstIncomplete >= 0)
+      : index > frontier;
+    button.hidden = locked;
+    button.disabled = locked;
+    button.setAttribute("aria-disabled", String(locked));
+    if (locked) button.title = "Completa prima la tappa precedente";
+    else button.removeAttribute("title");
+  });
+}
 function go(p, system = "") {
   if (!Object.prototype.hasOwnProperty.call(titles, p)) return;
+  const access = journeyAccess(p);
+  if (!access.allowed) {
+    p = access.redirect.page;
+    system = access.redirect.system || "";
+  }
   assessmentSystem = system;
   page = p;
   filter = "";
@@ -2516,6 +2552,7 @@ function render() {
   enhanceForms();
   if (page === "dashboard") guideDashboard();
   mountJourneyNavigation();
+  applyJourneyAccess();
   if (managed && current.role === "viewer") {
     for (const selector of [
       "#add",
