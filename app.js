@@ -729,7 +729,7 @@ function renderExtra() {
     const analysisStatus = $("visuraAnalysisStatus");
     const extractedPanel = $("visuraExtractedPanel");
     const extractedSummary = $("visuraExtractedSummary");
-    const profileKeys = ["name", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "email", "pec"];
+    const profileKeys = ["name", "displayName", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "email", "pec"];
     function applyExtractedValues(overwrite = false) {
       if (!extractedVisura?.values) return;
       let applied = 0, skipped = 0, missing = [];
