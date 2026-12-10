@@ -602,9 +602,9 @@ function renderExtra() {
       esc(current.sector) +
       '"></label><label>Referente<input name="contact" placeholder="Es. Mario Rossi, responsabile IT" value="' +
       esc(current.contact) +
-      '"></label>' + organizationIdentityHTML(current) + '<div class="visura-panel"><h3>Visura camerale</h3><p class="muted">Allega una visura camerale, ad esempio visura_azienda.pdf, per conservare il documento identificativo dell’impresa. Non viene analizzato automaticamente.</p><label class="dropzone" id="visuraDrop"><span class="upload-symbol">↑</span><strong>Seleziona o trascina il PDF</strong><span>PDF · massimo 2 MB</span><input type="file" name="visura" accept="application/pdf,.pdf"></label><p id="visuraStatus" role="status">' +
+      '"></label>' + organizationIdentityHTML(current) + '<div class="visura-panel"><h3>Visura camerale</h3><p class="muted">Allega la visura: AIO ACT leggerà il PDF direttamente nel browser, estrarrà i dati aziendali e compilerà i campi disponibili. Controlla sempre i valori prima di salvare.</p><label class="dropzone" id="visuraDrop"><span class="upload-symbol">↑</span><strong>Seleziona o trascina il PDF</strong><span>PDF · massimo 2 MB</span><input type="file" name="visura" accept="application/pdf,.pdf"></label><p id="visuraStatus" role="status">' +
       esc(current.visura || "Nessun documento allegato") +
-      '</p><div class="visura-actions"><button type="button" class="secondary" id="visuraOpen" ' +
+      '</p><p id="visuraAnalysisStatus" class="muted" role="status"></p><div id="visuraExtractedPanel" class="visura-extracted" hidden><strong>Dati individuati nella visura</strong><p id="visuraExtractedSummary" class="muted"></p><button type="button" class="secondary" id="visuraApplyAll">Sostituisci i campi con i dati estratti</button><small>I campi già compilati non vengono sovrascritti automaticamente. Puoi applicare tutti i valori con questo pulsante.</small></div><div class="visura-actions"><button type="button" class="secondary" id="visuraOpen" ' +
       (current.visuraData || (managed && current.visura) ? "" : "hidden") +
       '>Apri PDF</button><button type="button" class="secondary" id="visuraRemove" ' +
       (current.visura ? "" : "hidden") +
@@ -700,7 +700,7 @@ function renderExtra() {
       drop = $("visuraDrop"),
       status = $("visuraStatus");
     let pending = null,
-      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false;
+      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false, analysisSequence = 0, extractedVisura = null;
     const logoNotice = $("orgLogoNotice");
     const logoPreview = $("orgLogoPreview");
     const logoChooseText = $("orgLogoChooseText");
@@ -726,22 +726,53 @@ function renderExtra() {
       if(managed && current.role==="viewer")return;
       logoSequence++;logoReading=false;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoChooseText.textContent="Carica logo";logoFilename.textContent="Nessun logo caricato";logoNotice.textContent="Logo da rimuovere al salvataggio.";
     };
+    const analysisStatus = $("visuraAnalysisStatus");
+    const extractedPanel = $("visuraExtractedPanel");
+    const extractedSummary = $("visuraExtractedSummary");
+    const profileKeys = ["name", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "address", "postalCode", "city", "province", "country", "email", "pec"];
+    function applyExtractedValues(overwrite = false) {
+      if (!extractedVisura?.values) return;
+      let applied = 0, skipped = 0;
+      for (const [key, value] of Object.entries(extractedVisura.values)) {
+        if (!profileKeys.includes(key) || !form.elements[key] || !String(value).trim()) continue;
+        const input = form.elements[key];
+        if (overwrite || !String(input.value || "").trim()) { input.value = value; applied++; }
+        else if (input.value.trim() !== value.trim()) skipped++;
+      }
+      analysisStatus.textContent = applied + " campi compilati" + (skipped ? "; " + skipped + " campi già compilati lasciati invariati." : ". Controlla i valori e salva il profilo.");
+    }
+    $("visuraApplyAll").onclick = () => applyExtractedValues(true);
     async function choose(file) {
       if (!file) return;
+      const sequence = ++analysisSequence;
+      analysisStatus.textContent = "Verifica del documento…";
+      extractedPanel.hidden = true;
+      extractedVisura = null;
       const header = await file.slice(0, 5).text();
-      if (
-        !/\.pdf$/i.test(file.name) ||
-        header !== "%PDF-" ||
-        file.size > 2 * 1024 * 1024
-      ) {
-        status.textContent = "Seleziona un PDF non superiore a 2 MB.";
+      if (!form.isConnected || sequence !== analysisSequence) return;
+      if (!/\\.pdf$/i.test(file.name) || header !== "%PDF-" || file.size > 2 * 1024 * 1024) {
+        pending = null;
+        analysisStatus.textContent = "Seleziona un PDF valido non superiore a 2 MB.";
         return;
       }
       pending = file;
       removed = false;
-      status.textContent =
-        file.name + " · " + Math.ceil(file.size / 1024) + " KB · da salvare";
+      status.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KB · da salvare";
       $("visuraRemove").hidden = false;
+      try {
+        const result = await readVisuraPdf(file, message => {
+          if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = message;
+        });
+        if (sequence !== analysisSequence || !form.isConnected) return;
+        extractedVisura = result;
+        target.visuraExtraction = { extractedAt: result.extractedAt, method: result.method, pages: result.pages, values: result.values };
+        extractedPanel.hidden = false;
+        extractedSummary.textContent = Object.entries(result.values).map(([key, value]) => key + ": " + value).join(" · ");
+        applyExtractedValues(false);
+        analysisStatus.textContent += " Estrazione completata: " + Object.keys(result.values).length + " informazioni individuate. Verifica prima di salvare.";
+      } catch (error) {
+        if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = (error.message || "Impossibile analizzare la visura.") + " Il PDF può comunque essere conservato.";
+      }
     }
     form.elements.visura.onchange = (e) => choose(e.target.files[0]);
     drop.ondragover = (e) => {
@@ -755,7 +786,12 @@ function renderExtra() {
       choose(e.dataTransfer.files[0]);
     };
     $("visuraRemove").onclick = () => {
+      analysisSequence++;
       pending = null;
+      extractedVisura = null;
+      delete target.visuraExtraction;
+      extractedPanel.hidden = true;
+      analysisStatus.textContent = "";
       removed = true;
       form.elements.visura.value = "";
       status.textContent = "Documento da rimuovere al salvataggio";
@@ -787,9 +823,11 @@ function renderExtra() {
             reader.readAsDataURL(file);
           });
           target.visura = file.name;
+          if (extractedVisura) target.visuraExtraction = { extractedAt: extractedVisura.extractedAt, method: extractedVisura.method, pages: extractedVisura.pages, values: extractedVisura.values };
         } else if (removed) {
           delete target.visura;
           delete target.visuraData;
+          delete target.visuraExtraction;
         }
         if(current !== target || !form.isConnected)throw new Error("Organizzazione cambiata durante il salvataggio.");
         if(pendingLogo===null)delete target.logoData;
