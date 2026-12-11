@@ -1,4 +1,4 @@
-import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT, NORMATIVE_REGISTRY_VERSION } from "./normative-registry.js";
+import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT, NORMATIVE_REGISTRY_VERSION } from "./normative-registry.js?v=2026-12-11.2";
 
 const sourceUrl = id => NORMATIVE_SOURCE_BY_ID[id]?.url || "";
 export const sources = {
