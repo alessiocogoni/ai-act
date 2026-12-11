@@ -180,5 +180,6 @@ test("facts are not silently inferred or accepted with invalid shapes", () => {
   assert.throws(() => evaluateNormativeRules({ role: "provider", facts: [] }), TypeError);
   assert.throws(() => evaluateNormativeRules({ role: "provider", asOf: "11/12/2026" }), TypeError);
   const result = evaluateNormativeRules({ role: "provider", scenario: "other" });
-  assert.equal(get(result, "bias-detection-special-data").evidenceStatus, "missing");
+  assert.equal(get(result, "bias-detection-special-data").factBasis.usesSpecialCategoryDataForBias, undefined);
+  assert.equal(get(result, "bias-detection-special-data").legalConclusion, false);
 });
