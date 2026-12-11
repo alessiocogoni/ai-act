@@ -7,8 +7,11 @@ export default defineConfig({
   testDir: "./e2e",
   // Preserve browser diagnostics when a long end-to-end flow fails in CI.
   reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
-  use: { trace: "retain-on-failure", screenshot: "only-on-failure", video: "retain-on-failure",
+  use: {
     baseURL,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
     launchOptions: process.env.BROWSER_EXECUTABLE
       ? { executablePath: process.env.BROWSER_EXECUTABLE }
       : {},

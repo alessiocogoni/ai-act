@@ -570,3 +570,26 @@ body>main,body.collapsed>main{margin-left:0;width:100%;min-width:0}
 #primaryNav button[aria-disabled="true"]{display:none!important}
 
 .audit-integrity-ok{border-left:4px solid #16845b}.audit-integrity-warning{border-left:4px solid #b45309}
+
+/* Server-backed normative assessment panel */
+.normative-server-card{margin-top:18px;border:1px solid var(--line);background:linear-gradient(145deg,#fff,#faf8ff)}
+.normative-server-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.normative-server-heading h2{margin:0 0 6px}
+.normative-server-heading p{margin:0}
+.normative-server-tag,.normative-status{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 9px;font-size:12px;font-weight:650;background:var(--soft-gradient);color:#66509E}
+.normative-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.normative-meta span{font-size:12px;padding:5px 8px;border-radius:8px;background:#F6F1FD;color:#514763}
+.normative-rule-list{display:grid;gap:8px;margin:16px 0}
+.normative-rule{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.normative-rule summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:650}
+.normative-rule p{margin:10px 0 4px;line-height:1.5}
+.normative-question{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:#FAF8FE}
+.normative-question h3{margin:0 0 8px}
+.normative-question label{display:grid;gap:7px;margin:12px 0}
+.normative-question select,.normative-start-form select{width:100%;min-width:0}
+.normative-review-note,.normative-complete-note{padding:10px 12px;border-radius:9px;background:#F6F1FD;color:#514763;line-height:1.5}
+.normative-error{padding:10px 12px;border-radius:9px;background:#fff1f1;color:#9e1233}
+.normative-history{margin:16px 0}
+.normative-history li{margin:6px 0;font-size:13px}
+.normative-start-form{margin-top:12px}
+@media(max-width:640px){.normative-rule summary{align-items:flex-start;flex-direction:column}.normative-server-heading{display:block}.normative-server-tag{margin-top:10px}}
