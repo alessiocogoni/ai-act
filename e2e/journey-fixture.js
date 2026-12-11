@@ -1,12 +1,12 @@
 import { complianceMatrix } from "../risk.js";
 
 export function journeyOrganization({ name = "Orienta Srl", complete = true, extraData = {} } = {}) {
-  const system = {
+  const assessmentDate = new Date().toISOString().slice(0, 10);\n  const system = {
     id: "e2e-ai",
     name: "Assistente IA HR",
     purpose: "Supporto alla selezione e organizzazione dei CV",
     assessment: complete
-      ? { date: "2026-11-01", scenario: "annex3", role: "deployer", transparency: false, owner: "Referente test" }
+      ? { date: assessmentDate, scenario: "annex3", role: "deployer", transparency: false, owner: "Referente test" }
       : undefined,
   };
   const data = {
