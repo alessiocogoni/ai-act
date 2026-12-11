@@ -185,3 +185,11 @@ test("facts are not silently inferred or accepted with invalid shapes", () => {
   assert.equal(get(result, "bias-detection-special-data").factBasis.usesSpecialCategoryDataForBias, undefined);
   assert.equal(get(result, "bias-detection-special-data").legalConclusion, false);
 });
+
+
+test("default assessment date uses the current UTC date, not the registry review date", () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const result = evaluateNormativeRules({ role: "provider", scenario: "other" });
+  assert.equal(result.evaluatedAt, today);
+  assert.ok(result.evaluations.every(item => item.evaluatedAt === today));
+});
