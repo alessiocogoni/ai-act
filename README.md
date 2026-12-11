@@ -43,6 +43,8 @@ Lo screening è orientativo. Dal Registro IA si può salvare la valutazione per 
 - [Regolamento (UE) 2026/1744, Digital Omnibus sull’IA](https://eur-lex.europa.eu/eli/reg/2026/1744/oj?locale=it)
 - [Commissione europea, applicazione del regolamento](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai)
 
+La valutazione normativa persistente, con versioni e revisione umana, è disponibile solo nei workspace con account e backend Node.js attivo. GitHub Pages pubblica la modalità statica locale: non esegue il backend e non può salvare valutazioni server-side. Per usare i dati aziendali, configurare un hosting con database persistente e completare prima la verifica di sicurezza, backup e privacy.
+
 ## Pubblicazione
 
 GitHub Pages serve il frontend statico dalla radice del ramo configurato. Non esegue il server Node.js. Per la modalità con account, pubblicare il server e il frontend sulla stessa origine. Tenere il database e i backup fuori da qualunque percorso pubblico. Verificare accesso, permessi, allegati e ripristino sul servizio effettivo prima di caricare dati aziendali.
