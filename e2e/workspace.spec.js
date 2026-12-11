@@ -189,6 +189,7 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentList).toHaveLength(1);
   expect(assessmentList[0].id).toBe(assessment.id);
   expect(assessmentList[0].version).toBe(2);
+  expect(assessmentList[0].engineVersion).toBe("1.0.0");
   expect(assessmentList[0].facts).toBeUndefined();
   const assessmentDetail=await (await page.request.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).json();
   expect(assessmentDetail.version).toBe(2);
