@@ -98,7 +98,7 @@ test("legacy synthetic-content deadline is provider-only and deadline passage is
 
 test("FRIA requires public-service status and a high-risk scenario", () => {
   const missing = evaluateNormativeRules({ role: "deployer", scenario: "annex3" });
-  assert.equal(get(missing, "fria-dpia-cross-reference").status, "not_yet_applicable");
+  assert.equal(get(missing, "fria-dpia-cross-reference").status, "needs_information");
   assert.deepEqual(get(missing, "fria-dpia-cross-reference").missingFacts, ["annex3Point2"]);
 
   const applicable = evaluateNormativeRules({
