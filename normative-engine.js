@@ -3,7 +3,7 @@ import {
   getNormativeRule,
 } from "./normative-registry.js";
 
-export const NORMATIVE_ENGINE_VERSION = "1.0.0";
+export const NORMATIVE_ENGINE_VERSION = "1.1.0";
 
 const QUESTIONS = Object.freeze({
   role: "Per questo sistema, l'organizzazione ne determina la finalità o lo immette sul mercato (provider), lo utilizza (deployer), oppure svolge entrambi i ruoli?",
@@ -14,11 +14,17 @@ const QUESTIONS = Object.freeze({
   adequateSafeguards: "Sono presenti salvaguardie tecniche adeguate per impedire tali risultati?",
   deployerUseProhibited: "L'organizzazione intende utilizzare il sistema per generare o manipolare tale materiale?",
   usesSpecialCategoryDataForBias: "Per rilevare o correggere bias vengono trattati dati personali appartenenti a categorie particolari?",
+  biasProcessingRole: "Per questa specifica attività di rilevazione o correzione dei bias, l'organizzazione agisce come provider, deployer o in entrambi i ruoli?",
+  highRiskClassification: "Una valutazione documentata ha confermato che il sistema è ad alto rischio ai sensi dell'AI Act?",
   biasLikelyHarm: "Il bias da rilevare può incidere su salute o sicurezza, diritti fondamentali o discriminazione vietata?",
-  highRiskClassificationValidated: "La classificazione del sistema come ad alto rischio è stata verificata e approvata da una persona competente?",
   strictlyNecessary: "Il trattamento di questi dati è strettamente necessario per rilevare o correggere il bias?",
   alternativeDataIneffective: "È documentato che dati sintetici, anonimi o altri dati non consentono di raggiungere efficacemente l'obiettivo?",
-  safeguardsInPlace: "Sono documentate misure di protezione, accesso limitato, divieto di trasferimento a terzi e cancellazione?",
+  rightsAndFreedomsSafeguards: "Sono documentate garanzie appropriate per i diritti e le libertà delle persone interessate?",
+  reuseRestrictionsAndPseudonymization: "Sono applicate limitazioni tecniche al riutilizzo e misure di sicurezza e privacy allo stato dell'arte, inclusa la pseudonimizzazione?",
+  accessControlsAndConfidentiality: "Sono documentati controlli rigorosi degli accessi e obblighi di riservatezza per le persone autorizzate?",
+  noThirdPartyAccessOrTransfer: "I dati non sono trasmessi, trasferiti o resi accessibili ad altre parti?",
+  deletionAfterPurposeOrRetention: "I dati sono cancellati quando il bias è corretto o termina il periodo di conservazione, se precedente?",
+  recordsOfProcessingRationale: "Il registro dei trattamenti documenta perché il trattamento è strettamente necessario e perché altre tipologie di dati non sono efficaci?",
   placedOnMarketBefore2026_08_02: "Il sistema generativo era già stato immesso sul mercato prima del 2 agosto 2026?",
   safetyComponent: "La funzione prevista del sistema serve a prevenire o mitigare rischi per salute, sicurezza o proprietà in un prodotto regolamentato?",
   publicAuthorityOrPublicService: "L'organizzazione è un'autorità pubblica o fornisce un servizio pubblico?",
@@ -151,7 +157,7 @@ function evaluateProhibited(role, facts, asOf) {
 }
 function evaluateBias(role, scenario, facts, asOf) {
   if (!["provider", "deployer", "both"].includes(role)) {
-    return result("bias-detection-special-data", "needs_information", "Definire il ruolo dell'organizzazione.", { missingFacts: ["role"], asOf });
+    return result("bias-detection-special-data", "needs_information", "Definire prima il ruolo dell'organizzazione.", { missingFacts: ["role"], asOf });
   }
   const used = bool(facts.usesSpecialCategoryDataForBias);
   const basis = { role, scenario };
@@ -166,40 +172,70 @@ function evaluateBias(role, scenario, facts, asOf) {
     });
   }
 
-  const highRiskCandidate = role === "provider" && ["annex1", "annex3"].includes(scenario);
-  const highRiskValidated = bool(facts.highRiskClassificationValidated);
-  const highRiskProvider = highRiskCandidate && highRiskValidated === true;
-  if (highRiskCandidate && highRiskValidated === null) {
-    return result("bias-detection-special-data", "needs_information", "Per distinguere l'art. 4a(1) dall'art. 4a(2) occorre prima validare la classificazione ad alto rischio dichiarata.", {
-      missingFacts: ["highRiskClassificationValidated"],
-      basis: { ...basis, usesSpecialCategoryDataForBias: true },
+  let processingRole = role;
+  if (role === "both") {
+    processingRole = facts.biasProcessingRole;
+    if (!["provider", "deployer", "both"].includes(processingRole)) {
+      return result("bias-detection-special-data", "needs_information", "Poiché l'organizzazione svolge entrambi i ruoli, occorre identificare il ruolo in cui avviene questa specifica attività di trattamento.", {
+        missingFacts: ["biasProcessingRole"], basis: { ...basis, usesSpecialCategoryDataForBias: true }, asOf,
+      });
+    }
+  }
+
+  const providerProcessing = providerRole(processingRole);
+  const deployerProcessing = deployerRole(processingRole);
+  if (providerProcessing && !["annex1", "annex3", "other"].includes(scenario)) {
+    return result("bias-detection-special-data", "needs_information", "Completare lo screening della finalità prima di stabilire se il provider opera su un sistema ad alto rischio.", {
+      missingFacts: ["scenario"], basis: { ...basis, usesSpecialCategoryDataForBias: true, biasProcessingRole: processingRole }, asOf,
+    });
+  }
+
+  const highRiskCandidate = providerProcessing && ["annex1", "annex3"].includes(scenario);
+  const highRiskClassification = facts.highRiskClassification;
+  if (highRiskCandidate && !["confirmed_high_risk", "confirmed_not_high_risk"].includes(highRiskClassification)) {
+    return result("bias-detection-special-data", "needs_information", "Per il provider di un possibile sistema degli Allegati I o III occorre una classificazione ad alto rischio documentata prima di scegliere il paragrafo applicabile dell'art. 4a.", {
+      missingFacts: ["highRiskClassification"],
+      basis: { ...basis, usesSpecialCategoryDataForBias: true, biasProcessingRole: processingRole },
       asOf,
     });
   }
 
+  const highRiskProvider = highRiskCandidate && highRiskClassification === "confirmed_high_risk";
+  const paragraphOneApplies = highRiskProvider;
+  // Article 4a(2) also applies to deployers of high-risk systems. Where the
+  // same organisation acts as both provider and deployer, both routes apply.
+  const paragraphTwoApplies = deployerProcessing || (providerProcessing && !highRiskProvider);
   const harm = bool(facts.biasLikelyHarm);
   const necessary = bool(facts.strictlyNecessary);
   const alternatives = bool(facts.alternativeDataIneffective);
-  const safeguards = bool(facts.safeguardsInPlace);
+  const safeguards = {
+    rightsAndFreedomsSafeguards: bool(facts.rightsAndFreedomsSafeguards),
+    reuseRestrictionsAndPseudonymization: bool(facts.reuseRestrictionsAndPseudonymization),
+    accessControlsAndConfidentiality: bool(facts.accessControlsAndConfidentiality),
+    noThirdPartyAccessOrTransfer: bool(facts.noThirdPartyAccessOrTransfer),
+    deletionAfterPurposeOrRetention: bool(facts.deletionAfterPurposeOrRetention),
+    recordsOfProcessingRationale: bool(facts.recordsOfProcessingRationale),
+  };
   const fullBasis = {
     ...basis,
     usesSpecialCategoryDataForBias: true,
-    highRiskClassificationValidated: highRiskCandidate ? highRiskValidated : null,
-    highRiskProvider,
-    biasLikelyHarm: harm,
+    biasProcessingRole: processingRole,
+    highRiskClassification: highRiskCandidate ? highRiskClassification : null,
+    paragraphOneApplies,
+    paragraphTwoApplies,
+    biasLikelyHarm: paragraphTwoApplies ? harm : null,
     strictlyNecessary: necessary,
     alternativeDataIneffective: alternatives,
-    safeguardsInPlace: safeguards,
+    ...safeguards,
   };
 
-  const paragraphTwoApplies = !highRiskProvider;
   if (paragraphTwoApplies && harm === false) {
     return result("bias-detection-special-data", "review_required", "Per i casi dell'art. 4a(2), il bias deve poter incidere su salute/sicurezza, diritti fondamentali o discriminazione vietata. La condizione è stata dichiarata assente.", {
       basis: fullBasis, asOf, review: true,
     });
   }
-  if (necessary === false || alternatives === false || safeguards === false) {
-    return result("bias-detection-special-data", "review_required", "Una o più condizioni cumulative dell'art. 4a non risultano soddisfatte. Non fare affidamento su questa specifica previsione senza una diversa base giuridica e una verifica GDPR.", {
+  if (necessary === false || alternatives === false || Object.values(safeguards).includes(false)) {
+    return result("bias-detection-special-data", "review_required", "Una o più condizioni cumulative dell'art. 4a(1), lettere da a) a f), o le garanzie per i diritti e le libertà non risultano soddisfatte. Non fare affidamento su questa specifica previsione senza una diversa base giuridica e una verifica GDPR.", {
       basis: fullBasis, asOf, review: true,
     });
   }
@@ -208,13 +244,13 @@ function evaluateBias(role, scenario, facts, asOf) {
   if (paragraphTwoApplies && harm === null) missing.push("biasLikelyHarm");
   if (necessary === null) missing.push("strictlyNecessary");
   if (alternatives === null) missing.push("alternativeDataIneffective");
-  if (safeguards === null) missing.push("safeguardsInPlace");
+  for (const key of Object.keys(safeguards)) if (safeguards[key] === null) missing.push(key);
   if (missing.length) {
-    return result("bias-detection-special-data", "needs_information", "La possibilità eccezionale dipende dal tipo di soggetto/sistema, dalla rilevanza del bias nei casi dell'art. 4a(2), dalla stretta necessità, dall'inefficacia delle alternative e dalle garanzie cumulative.", {
+    return result("bias-detection-special-data", "needs_information", "La possibilità eccezionale richiede tutte le condizioni cumulative dell'art. 4a(1); per l'art. 4a(2) occorre inoltre la soglia relativa a salute, sicurezza, diritti fondamentali o discriminazione. Le condizioni sono valutate separatamente.", {
       missingFacts: missing, basis: fullBasis, asOf,
     });
   }
-  return result("bias-detection-special-data", "conditional", "Le condizioni dichiarate sono presenti; l'uso resta eccezionale, limitato e soggetto alla verifica della base giuridica GDPR e delle garanzie effettive.", {
+  return result("bias-detection-special-data", "conditional", "Le condizioni dichiarate per il paragrafo applicabile risultano presenti; l'uso resta eccezionale e richiede verifica della base giuridica GDPR, delle garanzie effettive e delle evidenze.", {
     basis: fullBasis, asOf, review: true,
   });
 }
