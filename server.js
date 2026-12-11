@@ -515,7 +515,7 @@ const server = createServer(async (req, res) => {
         if (value.outcome === "reviewed" && (currentResult.nextQuestion || currentResult.evaluations.some(item => item.status === "needs_information"))) throw error(409, "Completa prima le informazioni richieste prima di segnare la valutazione come esaminata.");
         const reviewId = randomUUID();
         const createdAt = Date.now();
-        const reviewStatus = value.outcome === "reviewed" ? "reviewed" : "unreviewed";
+        const reviewStatus = "reviewed";
         transaction(() => {
           const updated = db.prepare("UPDATE normative_assessments SET review_status = ?, updated_at = ? WHERE org_id = ? AND id = ? AND version = ?").run(reviewStatus, createdAt, id, assessmentId, value.assessmentVersion);
           if (updated.changes !== 1) throw error(409, "La valutazione è stata aggiornata. Ricarica la versione più recente.");
