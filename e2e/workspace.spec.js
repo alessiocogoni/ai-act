@@ -149,6 +149,9 @@ test("registration UI, email verification, account menu and server organization 
   expect(initialAudit.integrity.valid).toBe(true);
   expect(initialAudit.events.map(event=>event.action)).toContain("organization.created");
   expect(initialAudit.events.map(event=>event.action)).toContain("workspace.updated");
+  await navigate(page,"audit");
+  await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
+  await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
   const other=await playwright.request.newContext({baseURL:base});
   try{
     const reader=emailFor("reader");
