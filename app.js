@@ -2316,7 +2316,7 @@ function bindNormativeAssessment(system, form, readonly) {
     notice.textContent = "Verifico se esiste una valutazione da riprendere…";
     try {
       const list = await api(orgPath + "?systemId=" + encodeURIComponent(system.id));
-      const existing = list.find(item => item.reviewStatus === "unreviewed");
+      const existing = list.find(item => item.reviewStatus === "unreviewed" && item.nextQuestion) || list.find(item => item.reviewStatus === "unreviewed");
       if (existing) {
         record = await api(orgPath + "/" + existing.id);
         notice.textContent = "Valutazione esistente ripristinata. Puoi continuare dal punto in cui era stata interrotta.";
