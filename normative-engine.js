@@ -1,6 +1,5 @@
 import {
   NORMATIVE_REGISTRY_VERSION,
-  NORMATIVE_REGISTRY_REVIEWED_AT,
   getNormativeRule,
 } from "./normative-registry.js";
 
@@ -331,7 +330,7 @@ export function evaluateNormativeRules({
   role = "unknown",
   scenario = "unknown",
   facts = {},
-  asOf = NORMATIVE_REGISTRY_REVIEWED_AT,
+  asOf = new Date().toISOString().slice(0, 10),
 } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) {
     throw new TypeError("La data di valutazione deve essere nel formato YYYY-MM-DD.");
