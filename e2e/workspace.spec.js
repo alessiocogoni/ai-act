@@ -155,6 +155,8 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentResponse.status()).toBe(201);
   const assessment=await assessmentResponse.json();
   expect(assessment.registryVersion).toBe("2026-12-11.1");
+  expect(assessment.engineVersion).toBe("1.0.0");
+  expect(assessment.result.engineVersion).toBe("1.0.0");
   expect(assessment.version).toBe(1);
   expect(assessment.reviewStatus).toBe("unreviewed");
   expect(assessment.result.legalConclusion).toBe(false);
@@ -192,6 +194,8 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentDetail.version).toBe(2);
   expect(assessmentDetail.facts.generatesOrManipulatesRelevantMaterial).toBe(false);
   expect(assessmentDetail.result.registryVersion).toBe("2026-12-11.1");
+  expect(assessmentDetail.engineVersion).toBe("1.0.0");
+  expect(assessmentDetail.versions[0].engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
