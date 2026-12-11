@@ -593,3 +593,6 @@ body>main,body.collapsed>main{margin-left:0;width:100%;min-width:0}
 .normative-history li{margin:6px 0;font-size:13px}
 .normative-start-form{margin-top:12px}
 @media(max-width:640px){.normative-rule summary{align-items:flex-start;flex-direction:column}.normative-server-heading{display:block}.normative-server-tag{margin-top:10px}}
+
+.normative-review-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:640px){.normative-review-actions{display:grid}.normative-review-actions button{width:100%}}
