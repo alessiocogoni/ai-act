@@ -2579,6 +2579,10 @@ async function renderAudit() {
       "invitation.created": "Invito creato",
       "invitation.revoked": "Invito revocato",
       "invitation.delivery_failed": "Invio invito non riuscito",
+      "normative.assessment.created": "Valutazione normativa creata",
+      "normative.assessment.updated": "Valutazione normativa aggiornata",
+      "normative.assessment.reviewed": "Valutazione normativa esaminata",
+      "normative.assessment.changes_requested": "Nuova valutazione normativa richiesta",
     };
     const eventsBox = content.querySelector("#auditEvents");
     if (!eventsBox) return;
@@ -2587,9 +2591,11 @@ async function renderAudit() {
       ? '<div class="scroll"><table><thead><tr><th>Data e ora</th><th>Operazione</th><th>Dettagli</th><th>Riferimento</th></tr></thead><tbody>' +
         events.map(event => {
           const metadata = event.metadata || {};
-          const details = Array.isArray(metadata.changedFields)
-            ? "Campi: " + metadata.changedFields.join(", ")
-            : metadata.role
+          const details = Number.isInteger(metadata.assessmentVersion)
+            ? "Valutazione v" + metadata.assessmentVersion + " · " + (metadata.outcome === "reviewed" ? "esaminata" : "nuova valutazione richiesta")
+            : Array.isArray(metadata.changedFields)
+              ? "Campi: " + metadata.changedFields.join(", ")
+              : metadata.role
               ? "Ruolo: " + metadata.role
               : Number.isInteger(metadata.toVersion)
                 ? "Versione " + metadata.fromVersion + " → " + metadata.toVersion
