@@ -249,7 +249,7 @@ export const NORMATIVE_RULES = Object.freeze([
     sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744"],
     provisions: ["Art. 11(1)"],
     legalStatus: "binding",
-    state: "implementation_pending",
+    state: "in_force",
     subjectRoles: ["provider"],
     applicability: "PMI, start-up e small mid-cap che scelgono la modalità semplificata per la documentazione tecnica di sistemi ad alto rischio.",
     conditions: "La Commissione deve stabilire un modello semplificato mirato; gli organismi notificati dovranno accettare il modello previsto dalla norma.",
