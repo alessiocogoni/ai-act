@@ -2225,7 +2225,7 @@ function bindServerNormativeAssessment(system, form) {
     </div>
     <p class="normative-review-note">Stato: ${active.reviewStatus === "reviewed" ? "Revisionata da una persona" : "Non ancora revisionata"}. Le risposte sono dichiarazioni, non evidenze verificate. Nessun esito equivale a una certificazione o a una conclusione legale.</p>
     <div class="normative-rule-list">${rows || '<p class="muted">Nessun esito disponibile.</p>'}</div>
-    ${active.reviewStatus === "reviewed" ? '<p class="normative-complete-note">Questa versione è stata esaminata da una persona. Le modifiche sono bloccate; per nuovi fatti avvia una nuova valutazione, mantenendo lo storico.</p>' : changesRequested ? '<p class="normative-complete-note">Il revisore ha richiesto una nuova valutazione. Questa versione resta conservata nello storico.</p>' : next ? `<form id="normativeAnswerForm" class="normative-question">
+    ${changesRequested ? '<p class="normative-complete-note">Il revisore ha richiesto una nuova valutazione. Questa versione resta conservata nello storico.</p>' : active.reviewStatus === "reviewed" ? '<p class="normative-complete-note">Questa versione è stata esaminata da una persona. Le modifiche sono bloccate; per nuovi fatti avvia una nuova valutazione, mantenendo lo storico.</p>' : next ? `<form id="normativeAnswerForm" class="normative-question">
       <h3>Prossima informazione necessaria</h3><p>${safe(next.prompt)}</p>
       <label>La tua risposta<select name="answer" required>${questionControl(next.key)}</select></label>
       <p class="field-help">La risposta viene registrata come dichiarata e genera una nuova versione della valutazione.</p>
