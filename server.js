@@ -426,6 +426,7 @@ const server = createServer(async (req, res) => {
         limit("normative-assessment:" + id + ":" + account.id, 30, 600_000);
         const value = await body(req, 16 * 1024);
         if (!value || typeof value !== "object" || Array.isArray(value)) throw error(400, "Richiesta non valida.");
+        if (Object.keys(value).some(key => !["role","scenario","facts","systemId"].includes(key))) throw error(400, "La richiesta contiene campi non previsti.");
         if (!normativeRoles.has(value.role) || !normativeScenarios.has(value.scenario))
           throw error(400, "Ruolo o scenario non valido.");
         const systemId = validateNormativeSystem(id, value.systemId);
