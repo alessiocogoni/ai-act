@@ -58,8 +58,6 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS normative_assessments_org_created
     ON normative_assessments(org_id, created_at DESC);
-  CREATE INDEX IF NOT EXISTS normative_assessments_org_system
-    ON normative_assessments(org_id, system_id, updated_at DESC);
   CREATE TABLE IF NOT EXISTS normative_assessment_versions (
     assessment_id TEXT NOT NULL REFERENCES normative_assessments(id) ON DELETE CASCADE,
     version INTEGER NOT NULL,
@@ -79,6 +77,7 @@ const assessmentColumns = new Set(db.prepare("PRAGMA table_info(normative_assess
 if (!assessmentColumns.has("system_id")) db.exec("ALTER TABLE normative_assessments ADD COLUMN system_id TEXT");
 if (!assessmentColumns.has("updated_at")) db.exec("ALTER TABLE normative_assessments ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
 if (!assessmentColumns.has("version")) db.exec("ALTER TABLE normative_assessments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+db.exec("CREATE INDEX IF NOT EXISTS normative_assessments_org_system ON normative_assessments(org_id, system_id, updated_at DESC)");
 db.prepare("UPDATE normative_assessments SET updated_at = created_at WHERE updated_at = 0").run();
 db.prepare("INSERT OR IGNORE INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, role, scenario, facts_json, result_json) SELECT id, 1, created_by, created_at, registry_version, role, scenario, facts_json, result_json FROM normative_assessments").run();
 
@@ -423,6 +422,7 @@ const server = createServer(async (req, res) => {
         if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
         limit("normative-assessment:" + id + ":" + account.id, 30, 600_000);
         const value = await body(req, 16 * 1024);
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw error(400, "Richiesta non valida.");
         if (!normativeRoles.has(value.role) || !normativeScenarios.has(value.scenario))
           throw error(400, "Ruolo o scenario non valido.");
         const systemId = validateNormativeSystem(id, value.systemId);
@@ -474,6 +474,7 @@ const server = createServer(async (req, res) => {
         if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
         limit("normative-assessment:" + id + ":" + account.id, 60, 600_000);
         const value = await body(req, 16 * 1024);
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw error(400, "Richiesta non valida.");
         const allowedPatchKeys = new Set(["expectedVersion", "role", "scenario", "facts"]);
         if (Object.keys(value).some(key => !allowedPatchKeys.has(key)))
           throw error(400, "La richiesta contiene campi non previsti.");
