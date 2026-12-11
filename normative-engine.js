@@ -146,35 +146,63 @@ function evaluateProhibited(role, facts, asOf) {
   }
   return result("prohibited-non-consensual-material", "needs_information", "Le condizioni di applicabilità non sono state determinate.", { basis, asOf });
 }
-function evaluateBias(role, facts, asOf) {
-  const used = bool(facts.usesSpecialCategoryDataForBias);
-  const basis = { role };
+function evaluateBias(role, scenario, facts, asOf) {
   if (!["provider", "deployer", "both"].includes(role)) {
     return result("bias-detection-special-data", "needs_information", "Definire il ruolo dell'organizzazione.", { missingFacts: ["role"], asOf });
   }
+  const used = bool(facts.usesSpecialCategoryDataForBias);
+  const basis = { role, scenario };
   if (used === false) {
-    return result("bias-detection-special-data", "not_applicable", "È stato dichiarato che non vengono trattate categorie particolari per rilevare o correggere bias.", { basis: { ...basis, usesSpecialCategoryDataForBias: false }, asOf });
+    return result("bias-detection-special-data", "not_applicable", "È stato dichiarato che non vengono trattate categorie particolari per rilevare o correggere bias.", {
+      basis: { ...basis, usesSpecialCategoryDataForBias: false }, asOf,
+    });
   }
   if (used === null) {
-    return result("bias-detection-special-data", "needs_information", "Verificare se il trattamento di categorie particolari è effettivamente previsto per la rilevazione o correzione di bias.", { missingFacts: ["usesSpecialCategoryDataForBias"], basis, asOf });
+    return result("bias-detection-special-data", "needs_information", "Verificare se il trattamento di categorie particolari è previsto per la rilevazione o correzione di bias.", {
+      missingFacts: ["usesSpecialCategoryDataForBias"], basis, asOf,
+    });
   }
+
+  const highRiskProvider = providerRole(role) && ["annex1", "annex3"].includes(scenario);
+  const harm = bool(facts.biasLikelyHarm);
   const necessary = bool(facts.strictlyNecessary);
   const alternatives = bool(facts.alternativeDataIneffective);
   const safeguards = bool(facts.safeguardsInPlace);
-  const fullBasis = { ...basis, usesSpecialCategoryDataForBias: true, strictlyNecessary: necessary, alternativeDataIneffective: alternatives, safeguardsInPlace: safeguards };
-  if (necessary === false || alternatives === false || safeguards === false) {
-    return result("bias-detection-special-data", "review_required", "Una o più condizioni dell'art. 4a risultano non soddisfatte. Non fare affidamento su questa specifica previsione senza una diversa base giuridica e una verifica GDPR.", { basis: fullBasis, asOf, review: true });
+  const fullBasis = {
+    ...basis,
+    usesSpecialCategoryDataForBias: true,
+    highRiskProvider,
+    biasLikelyHarm: harm,
+    strictlyNecessary: necessary,
+    alternativeDataIneffective: alternatives,
+    safeguardsInPlace: safeguards,
+  };
+
+  if (!highRiskProvider && harm === false) {
+    return result("bias-detection-special-data", "review_required", "Per i casi dell'art. 4a(2), il bias deve poter incidere su salute/sicurezza, diritti fondamentali o discriminazione vietata. La condizione è stata dichiarata assente.", {
+      basis: fullBasis, asOf, review: true,
+    });
   }
+  if (necessary === false || alternatives === false || safeguards === false) {
+    return result("bias-detection-special-data", "review_required", "Una o più condizioni cumulative dell'art. 4a non risultano soddisfatte. Non fare affidamento su questa specifica previsione senza una diversa base giuridica e una verifica GDPR.", {
+      basis: fullBasis, asOf, review: true,
+    });
+  }
+
   const missing = [];
+  if (!highRiskProvider && harm === null) missing.push("biasLikelyHarm");
   if (necessary === null) missing.push("strictlyNecessary");
   if (alternatives === null) missing.push("alternativeDataIneffective");
   if (safeguards === null) missing.push("safeguardsInPlace");
   if (missing.length) {
-    return result("bias-detection-special-data", "needs_information", "La possibilità eccezionale prevista dall'art. 4a dipende da stretta necessità, inefficacia delle alternative e garanzie documentate.", { missingFacts: missing, basis: fullBasis, asOf });
+    return result("bias-detection-special-data", "needs_information", "La possibilità eccezionale dipende dal tipo di soggetto/sistema, dalla rilevanza del bias nei casi dell'art. 4a(2), dalla stretta necessità, dall'inefficacia delle alternative e dalle garanzie cumulative.", {
+      missingFacts: missing, basis: fullBasis, asOf,
+    });
   }
-  return result("bias-detection-special-data", "conditional", "Le condizioni dichiarate sono presenti; l'uso resta eccezionale, limitato e soggetto alla verifica della base giuridica GDPR e delle garanzie effettive.", { basis: fullBasis, asOf, review: true });
+  return result("bias-detection-special-data", "conditional", "Le condizioni dichiarate sono presenti; l'uso resta eccezionale, limitato e soggetto alla verifica della base giuridica GDPR e delle garanzie effettive.", {
+    basis: fullBasis, asOf, review: true,
+  });
 }
-
 function evaluateAnnex(ruleId, scenario, expectedScenario, asOf) {
   if (!["annex1", "annex3", "other"].includes(scenario)) {
     return result(ruleId, "needs_information", "Lo screening della finalità prevista non è stato completato.", { missingFacts: ["scenario"], asOf });
@@ -204,14 +232,19 @@ function evaluateLegacyMarking(role, facts, asOf) {
 function evaluateSafetyComponent(scenario, facts, asOf) {
   const safety = bool(facts.safetyComponent);
   if (scenario === "annex1" || safety === true) {
-    return result("high-risk-safety-component-definition", "review_required", "Le dichiarazioni indicano una possibile funzione di sicurezza. Verificare destinazione d'uso, rischio per salute/sicurezza/proprietà e legislazione di prodotto; la sola integrazione non basta.", { basis: { scenario, safetyComponent: safety }, asOf, review: true });
+    return result("high-risk-safety-component-definition", "review_required", "Le dichiarazioni indicano una possibile funzione di sicurezza. Verificare destinazione d'uso, rischio per salute/sicurezza/proprietà e legislazione di prodotto; la sola integrazione non basta.", {
+      basis: { scenario, safetyComponent: safety }, asOf, review: true,
+    });
   }
-  if (safety === false || scenario === "annex3" || scenario === "other") {
-    return result("high-risk-safety-component-definition", "not_applicable", "Le informazioni dichiarate non indicano una funzione di sicurezza ai sensi dell'art. 6(1). Rivalutare se cambiano finalità o funzione.", { basis: { scenario, safetyComponent: safety }, asOf });
+  if (safety === false) {
+    return result("high-risk-safety-component-definition", "not_applicable", "È stato dichiarato che il sistema non svolge una funzione di sicurezza ai sensi dell'art. 3(14) e dell'art. 6. Rivalutare se cambiano finalità o funzione.", {
+      basis: { scenario, safetyComponent: false }, asOf,
+    });
   }
-  return result("high-risk-safety-component-definition", "needs_information", "Occorre chiarire se il sistema svolge una funzione di sicurezza in un prodotto regolamentato.", { missingFacts: ["safetyComponent"], basis: { scenario }, asOf });
+  return result("high-risk-safety-component-definition", "needs_information", "Occorre chiarire se il sistema svolge una funzione di sicurezza in un prodotto regolamentato; la scelta di un caso dell'Allegato III non esclude automaticamente l'Allegato I.", {
+    missingFacts: ["safetyComponent"], basis: { scenario }, asOf,
+  });
 }
-
 function evaluateSimplifiedDocumentation(role, scenario, facts, asOf) {
   if (!providerRole(role)) {
     return result("high-risk-simplified-documentation", role === "unknown" ? "needs_information" : "not_applicable", "La modalità semplificata riguarda la documentazione tecnica del provider.", { missingFacts: role === "unknown" ? ["role"] : [], basis: role === "unknown" ? {} : { role }, asOf });
@@ -232,21 +265,52 @@ function evaluateSimplifiedDocumentation(role, scenario, facts, asOf) {
 
 function evaluateFria(role, scenario, facts, asOf) {
   if (!deployerRole(role)) {
-    return result("fria-dpia-cross-reference", role === "unknown" ? "needs_information" : "not_applicable", "La FRIA riguarda il deployer nei casi previsti dall'art. 27.", { missingFacts: role === "unknown" ? ["role"] : [], basis: role === "unknown" ? {} : { role }, asOf });
+    return result("fria-dpia-cross-reference", role === "unknown" ? "needs_information" : "not_applicable", "La FRIA riguarda il deployer nei casi specifici dell'art. 27.", {
+      missingFacts: role === "unknown" ? ["role"] : [], basis: role === "unknown" ? {} : { role }, asOf,
+    });
   }
-  const publicService = bool(facts.publicAuthorityOrPublicService);
-  if (publicService === false) return result("fria-dpia-cross-reference", "not_applicable", "È stato dichiarato che l'organizzazione non è un'autorità pubblica né fornisce un servizio pubblico; verificare comunque eventuali altre condizioni dell'art. 27.", { basis: { role, publicAuthorityOrPublicService: false }, asOf });
-  if (publicService === null) return result("fria-dpia-cross-reference", "needs_information", "Verificare se l'organizzazione è un'autorità pubblica o fornisce un servizio pubblico.", { missingFacts: ["publicAuthorityOrPublicService"], basis: { role }, asOf });
-  if (scenario === "annex3") {
-    return result("fria-dpia-cross-reference", "review_required", "Possibile FRIA per deployer pubblico/fornitore di servizio pubblico. Verificare l'applicabilità dell'art. 27 e il calendario del sistema dell'allegato III.", { basis: { role, publicAuthorityOrPublicService: true, scenario }, asOf, review: true });
+  if (scenario === "annex1" || scenario === "other") {
+    return result("fria-dpia-cross-reference", "not_applicable", "L'art. 27 riguarda i sistemi ad alto rischio dell'Allegato III, non i sistemi dell'Allegato I; verificare comunque eventuali altri obblighi di valutazione d'impatto.", {
+      basis: { role, scenario }, asOf,
+    });
   }
-  if (scenario === "annex1") {
-    return result("fria-dpia-cross-reference", "review_required", "Possibile FRIA per deployer pubblico/fornitore di servizio pubblico. Verificare l'applicabilità dell'art. 27 e il calendario del sistema dell'allegato I.", { basis: { role, publicAuthorityOrPublicService: true, scenario }, asOf, review: true });
+  if (scenario !== "annex3") {
+    return result("fria-dpia-cross-reference", "needs_information", "Completare lo screening per l'Allegato III.", {
+      missingFacts: ["scenario"], basis: { role }, asOf,
+    });
   }
-  if (scenario === "other") return result("fria-dpia-cross-reference", "not_applicable", "Lo screening non individua un sistema ad alto rischio degli allegati I o III.", { basis: { role, publicAuthorityOrPublicService: true, scenario }, asOf });
-  return result("fria-dpia-cross-reference", "needs_information", "Completare lo screening di classificazione del sistema.", { missingFacts: ["scenario"], basis: { role, publicAuthorityOrPublicService: true }, asOf });
-}
 
+  const point2 = bool(facts.annex3Point2);
+  if (point2 === true) {
+    return result("fria-dpia-cross-reference", "not_applicable", "L'art. 27(1) esclude i sistemi destinati all'area dell'Allegato III, punto 2.", {
+      basis: { role, scenario, annex3Point2: true }, asOf,
+    });
+  }
+  if (point2 === null) {
+    return result("fria-dpia-cross-reference", "needs_information", "Verificare l'esclusione dell'Allegato III, punto 2, prima di valutare la FRIA.", {
+      missingFacts: ["annex3Point2"], basis: { role, scenario }, asOf,
+    });
+  }
+
+  const publicService = bool(facts.publicAuthorityOrPublicService);
+  const point5 = bool(facts.annex3Point5bOr5c);
+  if (publicService === true || point5 === true) {
+    return result("fria-dpia-cross-reference", "review_required", "Le dichiarazioni possono ricadere nell'art. 27(1): ente pubblico o soggetto privato che fornisce servizi pubblici, oppure caso dell'Allegato III, punto 5(b) o 5(c). Verificare prima del primo impiego e valutare il coordinamento con la DPIA.", {
+      basis: { role, scenario, annex3Point2: false, publicAuthorityOrPublicService: publicService, annex3Point5bOr5c: point5 }, asOf, review: true,
+    });
+  }
+  const missing = [];
+  if (publicService === null) missing.push("publicAuthorityOrPublicService");
+  if (point5 === null) missing.push("annex3Point5bOr5c");
+  if (missing.length) {
+    return result("fria-dpia-cross-reference", "needs_information", "Per l'art. 27 occorre distinguere i deployer pubblici o che forniscono servizi pubblici dai casi specifici dell'Allegato III, punto 5(b) e (c), ed escludere il punto 2.", {
+      missingFacts: missing, basis: { role, scenario, annex3Point2: false }, asOf,
+    });
+  }
+  return result("fria-dpia-cross-reference", "not_applicable", "Le condizioni soggettive e i casi specifici dell'art. 27(1) risultano non presenti sulla base delle informazioni dichiarate.", {
+    basis: { role, scenario, annex3Point2: false, publicAuthorityOrPublicService: false, annex3Point5bOr5c: false }, asOf,
+  });
+}
 export function evaluateNormativeRules({
   role = "unknown",
   scenario = "unknown",
@@ -261,10 +325,10 @@ export function evaluateNormativeRules({
   const normalizedScenario = ["annex1", "annex3", "other"].includes(scenario) ? scenario : "unknown";
   const evaluations = [
     evaluateLiteracy(normalizedRole, asOf),
-    evaluateProhibited(normalizedRole, facts, asOf),
-    evaluateBias(normalizedRole, facts, asOf),
     evaluateAnnex("high-risk-annex-iii", normalizedScenario, "annex3", asOf),
     evaluateAnnex("high-risk-annex-i", normalizedScenario, "annex1", asOf),
+    evaluateProhibited(normalizedRole, facts, asOf),
+    evaluateBias(normalizedRole, normalizedScenario, facts, asOf),
     evaluateSafetyComponent(normalizedScenario, facts, asOf),
     evaluateLegacyMarking(normalizedRole, facts, asOf),
     evaluateSimplifiedDocumentation(normalizedRole, normalizedScenario, facts, asOf),
