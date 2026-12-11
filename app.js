@@ -2220,9 +2220,6 @@ function bindServerNormativeAssessment(system, form) {
     <details class="normative-history"><summary>Cronologia delle revisioni (${history.length})</summary><ol>${history.map(item => '<li>Versione ' + safe(item.version) + ' · ' + safe(item.createdAt ? new Date(item.createdAt).toLocaleString("it-IT") : "") + ' · registro ' + safe(item.registryVersion) + ' · motore ' + safe(item.engineVersion) + '</li>').join("")}</ol></details>
     <button type="button" class="secondary" id="reloadNormativeAssessment">Aggiorna valutazione</button>
     <p class="field-help">${safe(result.note || "")}</p>`;
-    panel.querySelectorAll(".normative-rule").forEach(item => {
-      item.addEventListener("toggle", () => {});
-    });
     const answerForm = $("normativeAnswerForm");
     if (answerForm && !readonly) answerForm.onsubmit = async event => {
       event.preventDefault();
