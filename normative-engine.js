@@ -3,7 +3,7 @@ import {
   getNormativeRule,
 } from "./normative-registry.js";
 
-export const NORMATIVE_ENGINE_VERSION = "1.1.0";
+export const NORMATIVE_ENGINE_VERSION = "1.2.0";
 
 const QUESTIONS = Object.freeze({
   role: "Per questo sistema, l'organizzazione ne determina la finalità o lo immette sul mercato (provider), lo utilizza (deployer), oppure svolge entrambi i ruoli?",
@@ -26,7 +26,13 @@ const QUESTIONS = Object.freeze({
   deletionAfterPurposeOrRetention: "I dati sono cancellati quando il bias è corretto o termina il periodo di conservazione, se precedente?",
   recordsOfProcessingRationale: "Il registro dei trattamenti documenta perché il trattamento è strettamente necessario e perché altre tipologie di dati non sono efficaci?",
   placedOnMarketBefore2026_08_02: "Il sistema generativo era già stato immesso sul mercato prima del 2 agosto 2026?",
-  safetyComponent: "La funzione prevista del sistema serve a prevenire o mitigare rischi per salute, sicurezza o proprietà in un prodotto regolamentato?",
+  systemItselfIsRegulatedProduct: "Il sistema IA è esso stesso un prodotto disciplinato da una normativa UE di armonizzazione elencata nell'allegato I?",
+  safetyComponent: "Il sistema IA è destinato a essere usato come componente di sicurezza di un prodotto?",
+  solelyNonSafetyUse: "Il sistema è utilizzato esclusivamente per aspetti non legati alla sicurezza, come assistenza, ottimizzazione, efficienza, automazione, comodità o controllo qualità?",
+  failureEndangersHealthSafety: "Il guasto o malfunzionamento del sistema può mettere in pericolo la salute o la sicurezza?",
+  annexIProductRegimeApplies: "Il prodotto, o il prodotto che incorpora il componente di sicurezza, rientra in una normativa UE di armonizzazione elencata nell'allegato I?",
+  thirdPartyConformityAssessmentRequired: "Quella normativa di prodotto richiede una valutazione di conformità da parte di un organismo terzo per l'immissione sul mercato o la messa in servizio?",
+  thirdPartyAssessmentOnlyNonSafetyRisks: "La valutazione di conformità da parte di terzi è richiesta esclusivamente per rischi diversi da quelli per salute e sicurezza, ad esempio radiofrequenze o interferenze senza impatto sulla salute?",
   publicAuthorityOrPublicService: "L'organizzazione è un'autorità pubblica o fornisce un servizio pubblico?",
   annex3Point2: "Il sistema rientra nell'area dell'Allegato III, punto 2, relativa alle infrastrutture critiche?",
   annex3Point5bOr5c: "Il sistema rientra nei casi dell'Allegato III, punto 5(b) o 5(c), relativi a merito creditizio o assicurazioni vita/salute?",
@@ -280,20 +286,106 @@ function evaluateLegacyMarking(role, facts, asOf) {
   return result("legacy-synthetic-marking", "applicable", "Il sistema generativo risulta già sul mercato prima del 2 agosto 2026; verificare le evidenze delle misure adottate entro il 2 dicembre 2026.", { basis: { role, generatesSyntheticContent: true, placedOnMarketBefore2026_08_02: true }, asOf, review: true });
 }
 
-function evaluateSafetyComponent(scenario, facts, asOf) {
-  const safety = bool(facts.safetyComponent);
-  if (scenario === "annex1" || safety === true) {
-    return result("high-risk-safety-component-definition", "review_required", "Le dichiarazioni indicano una possibile funzione di sicurezza. Verificare destinazione d'uso, rischio per salute/sicurezza/proprietà e legislazione di prodotto; la sola integrazione non basta.", {
-      basis: { scenario, safetyComponent: safety }, asOf, review: true,
+function evaluateSafetyComponent(role, scenario, facts, asOf) {
+  if (role === "unknown") {
+    return result("high-risk-safety-component-definition", "needs_information", "Definire prima il ruolo dell'organizzazione: la classificazione ai sensi dell'art. 6(1) riguarda il provider.", {
+      missingFacts: ["role"], basis: { scenario }, asOf,
     });
   }
-  if (safety === false) {
-    return result("high-risk-safety-component-definition", "not_applicable", "È stato dichiarato che il sistema non svolge una funzione di sicurezza ai sensi dell'art. 3(14) e dell'art. 6. Rivalutare se cambiano finalità o funzione.", {
-      basis: { scenario, safetyComponent: false }, asOf,
+  if (!providerRole(role)) {
+    return result("high-risk-safety-component-definition", "not_applicable", "La regola di classificazione dell'art. 6(1) è riferita al provider; gli obblighi del deployer sono valutati separatamente.", {
+      basis: { role, scenario }, asOf,
     });
   }
-  return result("high-risk-safety-component-definition", "needs_information", "Occorre chiarire se il sistema svolge una funzione di sicurezza in un prodotto regolamentato; la scelta di un caso dell'Allegato III non esclude automaticamente l'Allegato I.", {
-    missingFacts: ["safetyComponent"], basis: { scenario }, asOf,
+
+  const systemProduct = bool(facts.systemItselfIsRegulatedProduct);
+  if (systemProduct === null) {
+    return result("high-risk-safety-component-definition", "needs_information", "Chiarire se il sistema IA è esso stesso un prodotto disciplinato da una normativa UE di armonizzazione dell'allegato I.", {
+      missingFacts: ["systemItselfIsRegulatedProduct"], basis: { role, scenario }, asOf,
+    });
+  }
+
+  let conditionA = systemProduct === true;
+  const basis = { role, scenario, systemItselfIsRegulatedProduct: systemProduct };
+  if (!conditionA) {
+    const safety = bool(facts.safetyComponent);
+    const failure = bool(facts.failureEndangersHealthSafety);
+    const solelyNonSafety = bool(facts.solelyNonSafetyUse);
+    if (failure === true) {
+      conditionA = true;
+    } else if (safety === true) {
+      if (solelyNonSafety === false) conditionA = true;
+      else if (solelyNonSafety === true && failure === false) conditionA = false;
+      else if (solelyNonSafety === true && failure === null) {
+        return result("high-risk-safety-component-definition", "needs_information", "La funzione sembra non legata alla sicurezza; verificare se il suo guasto o malfunzionamento metterebbe comunque in pericolo salute o sicurezza ai sensi dell'art. 6(1b).", {
+          missingFacts: ["failureEndangersHealthSafety"], basis: { ...basis, safetyComponent: safety, solelyNonSafetyUse: solelyNonSafety }, asOf,
+        });
+      } else {
+        return result("high-risk-safety-component-definition", "needs_information", "Chiarire se l'uso del sistema è esclusivamente non legato alla sicurezza ai sensi dell'art. 6(1a).", {
+          missingFacts: ["solelyNonSafetyUse"], basis: { ...basis, safetyComponent: safety, failureEndangersHealthSafety: failure }, asOf,
+        });
+      }
+    } else if (safety === false) {
+      if (failure === false) conditionA = false;
+      else if (failure === null) {
+        return result("high-risk-safety-component-definition", "needs_information", "Anche se non è stato dichiarato un ruolo di componente di sicurezza, occorre verificare se un guasto o malfunzionamento metterebbe in pericolo salute o sicurezza ai sensi dell'art. 6(1b).", {
+          missingFacts: ["failureEndangersHealthSafety"], basis: { ...basis, safetyComponent: false }, asOf,
+        });
+      }
+    } else {
+      return result("high-risk-safety-component-definition", "needs_information", "Chiarire se il sistema è destinato a essere usato come componente di sicurezza di un prodotto.", {
+        missingFacts: ["safetyComponent"], basis, asOf,
+      });
+    }
+    basis.safetyComponent = safety;
+    basis.solelyNonSafetyUse = safety === true ? solelyNonSafety : null;
+    basis.failureEndangersHealthSafety = failure;
+  }
+
+  if (!conditionA) {
+    return result("high-risk-safety-component-definition", "not_applicable", "Non risultano soddisfatte le condizioni relative al prodotto stesso o alla funzione di sicurezza previste dall'art. 6(1)(a), tenuto conto delle esclusioni e della regola dell'art. 6(1b).", {
+      basis: { ...basis, conditionA: false }, asOf,
+    });
+  }
+
+  const productRegime = bool(facts.annexIProductRegimeApplies);
+  if (productRegime === false) {
+    return result("high-risk-safety-component-definition", "not_applicable", "Il prodotto non risulta coperto dalla legislazione di armonizzazione dell'Unione elencata nell'allegato I.", {
+      basis: { ...basis, conditionA: true, annexIProductRegimeApplies: false }, asOf,
+    });
+  }
+  if (productRegime === null) {
+    return result("high-risk-safety-component-definition", "needs_information", "Verificare la specifica normativa di armonizzazione dell'allegato I applicabile al prodotto.", {
+      missingFacts: ["annexIProductRegimeApplies"], basis: { ...basis, conditionA: true }, asOf,
+    });
+  }
+
+  const thirdParty = bool(facts.thirdPartyConformityAssessmentRequired);
+  if (thirdParty === false) {
+    return result("high-risk-safety-component-definition", "not_applicable", "La normativa di prodotto non richiede una valutazione di conformità da parte di terzi; manca la condizione dell'art. 6(1)(b).", {
+      basis: { ...basis, conditionA: true, annexIProductRegimeApplies: true, thirdPartyConformityAssessmentRequired: false }, asOf,
+    });
+  }
+  if (thirdParty === null) {
+    return result("high-risk-safety-component-definition", "needs_information", "Verificare se la normativa di prodotto richiede una valutazione di conformità da parte di un organismo terzo.", {
+      missingFacts: ["thirdPartyConformityAssessmentRequired"], basis: { ...basis, conditionA: true, annexIProductRegimeApplies: true }, asOf,
+    });
+  }
+
+  const nonSafetyOnly = bool(facts.thirdPartyAssessmentOnlyNonSafetyRisks);
+  if (nonSafetyOnly === true) {
+    return result("high-risk-safety-component-definition", "not_applicable", "La valutazione di conformità da parte di terzi è richiesta esclusivamente per rischi diversi da salute e sicurezza; l'art. 6(1c) esclude il soddisfacimento della condizione dell'art. 6(1)(b).", {
+      basis: { ...basis, conditionA: true, annexIProductRegimeApplies: true, thirdPartyConformityAssessmentRequired: true, thirdPartyAssessmentOnlyNonSafetyRisks: true }, asOf,
+    });
+  }
+  if (nonSafetyOnly === null) {
+    return result("high-risk-safety-component-definition", "needs_information", "Verificare se la valutazione di conformità da parte di terzi riguarda esclusivamente rischi diversi da salute e sicurezza ai sensi dell'art. 6(1c).", {
+      missingFacts: ["thirdPartyAssessmentOnlyNonSafetyRisks"], basis: { ...basis, conditionA: true, annexIProductRegimeApplies: true, thirdPartyConformityAssessmentRequired: true }, asOf,
+    });
+  }
+
+  return result("high-risk-safety-component-definition", "review_required", "Le condizioni dichiarate dell'art. 6(1)(a) e (b) risultano presenti e non ricorre l'esclusione dell'art. 6(1c). La classificazione ad alto rischio richiede verifica della normativa di prodotto, della documentazione di conformità e delle eccezioni applicabili.", {
+    basis: { ...basis, conditionA: true, annexIProductRegimeApplies: true, thirdPartyConformityAssessmentRequired: true, thirdPartyAssessmentOnlyNonSafetyRisks: false }, asOf, review: true,
   });
 }
 function evaluateSimplifiedDocumentation(role, scenario, facts, asOf) {
