@@ -59,6 +59,18 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS normative_assessments_org_created
     ON normative_assessments(org_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS normative_assessment_reviews (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    assessment_id TEXT NOT NULL REFERENCES normative_assessments(id) ON DELETE CASCADE,
+    assessment_version INTEGER NOT NULL,
+    reviewer_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    outcome TEXT NOT NULL CHECK(outcome IN ('reviewed','changes_requested')),
+    note TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS normative_assessment_reviews_history
+    ON normative_assessment_reviews(org_id, assessment_id, created_at DESC);
   CREATE TABLE IF NOT EXISTS normative_assessment_versions (
     assessment_id TEXT NOT NULL REFERENCES normative_assessments(id) ON DELETE CASCADE,
     version INTEGER NOT NULL,
@@ -420,11 +432,11 @@ const server = createServer(async (req, res) => {
     }
 
     const match =
-      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations|audit|normative-assessments)(?:\/([a-f0-9-]{36}))?)?$/.exec(
+      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations|audit|normative-assessments)(?:\/([a-f0-9-]{36})(?:\/(review))?)?)?$/.exec(
         url,
       );
     if (!match) throw error(404, "Funzione non trovata.");
-    const [, id, section, assessmentId] = match;
+    const [, id, section, assessmentId, subresource] = match;
     const member = db.prepare(
       "SELECT role FROM memberships WHERE org_id = ? AND user_id = ?",
     );
