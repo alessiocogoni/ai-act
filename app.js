@@ -162,7 +162,7 @@ function journeyAccess(requestedPage) {
 function applyJourneyAccess() {
   const isLocked = journeyNavigationState(journeyProgress(current), current);
   document.querySelectorAll("#primaryNav button[data-page]").forEach(button => {
-    const locked = isLocked(button.dataset.page);
+    const locked = isLocked(button.dataset.page) || (button.dataset.page === "audit" && (!managed || current.role !== "owner"));
     button.hidden = locked;
     button.disabled = locked;
     button.setAttribute("aria-disabled", String(locked));
@@ -440,6 +440,7 @@ const extraTitles = {
   docs: "Documenti",
   profile: "Organizzazione",
   consultations: "Interviste e survey",
+  audit: "Registro attività",
 };
 Object.assign(titles, extraTitles, {
   systems: "Registro IA",
@@ -2343,6 +2344,61 @@ function downloadWorkspace() {
     .catch((error) => updateAccountStatus(error.message));
 }
 
+async function renderAudit() {
+  const content = $("content");
+  content.innerHTML = `
+    <h1>Registro attività</h1>
+    <p class="muted">Storico delle operazioni registrate per l’organizzazione attiva. Le modifiche ai dati non vengono copiate nel registro: sono salvati soltanto metadati essenziali.</p>
+    <div id="auditIntegrity" class="card" role="status">Verifica del registro in corso…</div>
+    <div id="auditEvents" class="card"><p class="muted">Caricamento eventi…</p></div>
+    <p class="muted">La verifica controlla la continuità della catena di hash applicativa. Non costituisce una certificazione e non protegge da modifiche dirette al database o da un amministratore dell’infrastruttura.</p>
+  `;
+  try {
+    const result = await api("orgs/" + encodeURIComponent(current.id) + "/audit?limit=50");
+    const integrity = $("auditIntegrity");
+    integrity.textContent = result.integrity.valid
+      ? "Integrità della catena verificata · " + result.integrity.eventsChecked + " eventi controllati."
+      : "Attenzione: anomalia di integrità alla sequenza " + result.integrity.invalidSequence + ".";
+    integrity.classList.add(result.integrity.valid ? "audit-integrity-ok" : "audit-integrity-warning");
+    const labels = {
+      "organization.created": "Organizzazione creata",
+      "organization.deleted": "Organizzazione eliminata",
+      "workspace.updated": "Workspace aggiornato",
+      "membership.invitation_accepted": "Invito accettato",
+      "membership.removed": "Membro rimosso",
+      "membership.role_changed": "Ruolo del membro modificato",
+      "invitation.created": "Invito creato",
+      "invitation.revoked": "Invito revocato",
+      "invitation.delivery_failed": "Invio invito non riuscito",
+    };
+    const events = Array.isArray(result.events) ? result.events : [];
+    $("auditEvents").innerHTML = events.length
+      ? '<div class="scroll"><table><thead><tr><th>Data e ora</th><th>Operazione</th><th>Dettagli</th><th>Riferimento</th></tr></thead><tbody>' +
+        events.map(event => {
+          const metadata = event.metadata || {};
+          const details = Array.isArray(metadata.changedFields)
+            ? "Campi: " + metadata.changedFields.join(", ")
+            : metadata.role
+              ? "Ruolo: " + metadata.role
+              : Number.isInteger(metadata.toVersion)
+                ? "Versione " + metadata.fromVersion + " → " + metadata.toVersion
+                : Number.isInteger(metadata.version)
+                  ? "Versione " + metadata.version
+                  : "";
+          return '<tr><td>' + esc(new Date(event.occurredAt).toLocaleString("it-IT")) +
+            '</td><td>' + esc(labels[event.action] || event.action) +
+            '</td><td>' + esc(details || "Operazione registrata") +
+            '</td><td><code title="' + esc(event.eventHash) + '">' + esc(event.eventId) +
+            '</code></td></tr>';
+        }).join("") +
+        '</tbody></table></div>'
+      : '<p class="muted">Nessuna operazione registrata per questa organizzazione.</p>';
+  } catch (error) {
+    $("auditIntegrity").textContent = error.message || "Registro attività non disponibile.";
+    $("auditEvents").replaceChildren();
+  }
+}
+
 function renderSettings() {
   $("content").innerHTML = `<h1>Dati e account</h1><p class="muted">Gestisci il tuo spazio di lavoro, gli accessi e la conservazione dei dati.</p><div class="settings-grid">
   <article class="card settings-card"><span class="step-icon" aria-hidden="true">▤</span><h2>La tua organizzazione</h2><p><strong>${esc(current.name)}</strong></p><p class="muted">Consulta e aggiorna i dati aziendali e i referenti.</p><button id="settingsProfile">Gestisci organizzazione</button></article>
@@ -2590,6 +2646,7 @@ function render() {
   }
   $("copilot").hidden = !current.id || page === "advisor" || page === "dashboard";
   if (page === "settings") renderSettings();
+  else if (page === "audit") renderAudit();
   else if (page === "advisor") renderAdvisor();
   else if (page === "compliance") renderCompliance();
   else if (page === "evidence") renderComplianceEvidence();
