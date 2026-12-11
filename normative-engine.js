@@ -7,18 +7,21 @@ import {
 const QUESTIONS = Object.freeze({
   role: "Per questo sistema, l'organizzazione ne determina la finalità o lo immette sul mercato (provider), lo utilizza (deployer), oppure svolge entrambi i ruoli?",
   scenario: "Qual è la finalità prevista del sistema rispetto agli ambiti degli Allegati I e III?",
-  generatesSyntheticContent: "Il sistema genera audio, immagini, video o testi sintetici?",
+  generatesOrManipulatesRelevantMaterial: "Il sistema genera o manipola immagini, video, audio o materiali riconducibili alle fattispecie dell'art. 5(1)(ba) o (bb)?",
   intendedPurposeProhibited: "La finalità prevista include la generazione o manipolazione di materiale intimo o sessualmente esplicito realistico relativo a persone identificabili senza consenso?",
   reasonablyForeseeableReproducible: "Un risultato di questo tipo è ragionevolmente prevedibile e riproducibile con il sistema?",
   adequateSafeguards: "Sono presenti salvaguardie tecniche adeguate per impedire tali risultati?",
   deployerUseProhibited: "L'organizzazione intende utilizzare il sistema per generare o manipolare tale materiale?",
   usesSpecialCategoryDataForBias: "Per rilevare o correggere bias vengono trattati dati personali appartenenti a categorie particolari?",
+  biasLikelyHarm: "Il bias da rilevare può incidere su salute o sicurezza, diritti fondamentali o discriminazione vietata?",
   strictlyNecessary: "Il trattamento di questi dati è strettamente necessario per rilevare o correggere il bias?",
   alternativeDataIneffective: "È documentato che dati sintetici, anonimi o altri dati non consentono di raggiungere efficacemente l'obiettivo?",
   safeguardsInPlace: "Sono documentate misure di protezione, accesso limitato, divieto di trasferimento a terzi e cancellazione?",
   placedOnMarketBefore2026_08_02: "Il sistema generativo era già stato immesso sul mercato prima del 2 agosto 2026?",
   safetyComponent: "La funzione prevista del sistema serve a prevenire o mitigare rischi per salute, sicurezza o proprietà in un prodotto regolamentato?",
   publicAuthorityOrPublicService: "L'organizzazione è un'autorità pubblica o fornisce un servizio pubblico?",
+  annex3Point2: "Il sistema rientra nell'area dell'Allegato III, punto 2, relativa alle infrastrutture critiche?",
+  annex3Point5bOr5c: "Il sistema rientra nei casi dell'Allegato III, punto 5(b) o 5(c), relativi a merito creditizio o assicurazioni vita/salute?",
   companySize: "L'organizzazione rientra tra PMI, start-up o small mid-cap?",
   officialSimplifiedFormAvailable: "È disponibile il modello semplificato ufficiale della Commissione?",
 });
@@ -81,56 +84,68 @@ function evaluateLiteracy(role, asOf) {
 }
 
 function evaluateProhibited(role, facts, asOf) {
-  const generated = bool(facts.generatesSyntheticContent);
-  const basis = { role };
   if (!["provider", "deployer", "both"].includes(role)) {
     return result("prohibited-non-consensual-material", "needs_information", "Definire prima il ruolo dell'organizzazione.", { missingFacts: ["role"], asOf });
   }
-  if (generated === false) {
-    return result("prohibited-non-consensual-material", "not_applicable", "È stato dichiarato che il sistema non genera contenuti sintetici; il controllo specifico su questi contenuti non risulta attivato.", { basis: { ...basis, generatesSyntheticContent: false }, asOf });
+  const relevant = bool(facts.generatesOrManipulatesRelevantMaterial);
+  if (relevant === false) {
+    return result("prohibited-non-consensual-material", "not_applicable", "È stato dichiarato che il sistema non genera né manipola i materiali considerati dall'art. 5(1)(ba) e (bb).", {
+      basis: { role, generatesOrManipulatesRelevantMaterial: false }, asOf,
+    });
   }
-  if (generated === null) {
-    return result("prohibited-non-consensual-material", "needs_information", "Occorre prima sapere se il sistema genera contenuti sintetici.", { missingFacts: ["generatesSyntheticContent"], basis, asOf });
+  if (relevant === null) {
+    return result("prohibited-non-consensual-material", "needs_information", "Occorre chiarire se il sistema genera o manipola i materiali descritti dalla norma.", {
+      missingFacts: ["generatesOrManipulatesRelevantMaterial"], basis: { role }, asOf,
+    });
   }
-  basis.generatesSyntheticContent = true;
+
+  const basis = { role, generatesOrManipulatesRelevantMaterial: true };
+  const missing = [];
+  let providerRisk = false;
+  let providerClear = true;
+  let deployerRisk = false;
+  let deployerClear = true;
+
   if (providerRole(role)) {
     const intended = bool(facts.intendedPurposeProhibited);
     const foreseeable = bool(facts.reasonablyForeseeableReproducible);
     const safeguards = bool(facts.adequateSafeguards);
-    if (intended === true || (foreseeable === true && safeguards === false)) {
-      return result("prohibited-non-consensual-material", "review_required", "Le dichiarazioni indicano una possibile condizione vietata per il provider. Sospendere la decisione di immissione sul mercato o messa in servizio e sottoporre il caso a verifica umana.", {
-        basis: { ...basis, intendedPurposeProhibited: intended, reasonablyForeseeableReproducible: foreseeable, adequateSafeguards: safeguards },
-        asOf, review: true,
-      });
-    }
-    if (intended === false && foreseeable === false) {
-      return result("prohibited-non-consensual-material", "not_applicable", "Le finalità dichiarate e gli esiti ragionevolmente prevedibili non indicano il caso vietato; mantenere la valutazione documentata e rivalutarla se cambia il sistema.", {
-        basis: { ...basis, intendedPurposeProhibited: intended, reasonablyForeseeableReproducible: foreseeable }, asOf,
-      });
-    }
-    if (intended === false && foreseeable === true && safeguards === true) {
-      return result("prohibited-non-consensual-material", "not_applicable", "È stato dichiarato che l'esito è prevedibile ma sono presenti salvaguardie adeguate; occorre comunque documentarne efficacia e copertura.", {
-        basis: { ...basis, intendedPurposeProhibited: intended, reasonablyForeseeableReproducible: foreseeable, adequateSafeguards: safeguards }, asOf, review: true,
-      });
-    }
-    const missing = [];
+    basis.intendedPurposeProhibited = intended;
+    basis.reasonablyForeseeableReproducible = foreseeable;
+    basis.adequateSafeguards = safeguards;
+    providerRisk = intended === true || (foreseeable === true && safeguards === false);
+    providerClear = intended === false &&
+      (foreseeable === false || (foreseeable === true && safeguards === true));
     if (intended === null) missing.push("intendedPurposeProhibited");
     if (foreseeable === null) missing.push("reasonablyForeseeableReproducible");
     if (foreseeable === true && safeguards === null) missing.push("adequateSafeguards");
-    return result("prohibited-non-consensual-material", "needs_information", "Per il provider occorre verificare finalità prevista, prevedibilità e riproducibilità degli esiti e, quando pertinente, salvaguardie tecniche.", {
-      missingFacts: missing, basis: { ...basis, intendedPurposeProhibited: intended, reasonablyForeseeableReproducible: foreseeable, adequateSafeguards: safeguards }, asOf,
+  }
+
+  if (deployerRole(role)) {
+    const deployerUse = bool(facts.deployerUseProhibited);
+    basis.deployerUseProhibited = deployerUse;
+    deployerRisk = deployerUse === true;
+    deployerClear = deployerUse === false;
+    if (deployerUse === null) missing.push("deployerUseProhibited");
+  }
+
+  if (providerRisk || deployerRisk) {
+    return result("prohibited-non-consensual-material", "review_required", "Le dichiarazioni indicano una possibile condizione vietata per il provider o un uso vietato da parte del deployer. Sospendere la decisione o l'uso interessato e richiedere verifica umana.", {
+      basis, asOf, review: true,
     });
   }
-  const deployerUse = bool(facts.deployerUseProhibited);
-  if (deployerUse === true) {
-    return result("prohibited-non-consensual-material", "review_required", "È stato dichiarato un uso per la finalità vietata. Bloccare l'uso e richiedere verifica umana.", { basis: { ...basis, deployerUseProhibited: true }, asOf, review: true });
+  if (missing.length) {
+    return result("prohibited-non-consensual-material", "needs_information", "Le condizioni per provider e deployer sono distinte: completare solo le informazioni pertinenti ai ruoli effettivamente svolti.", {
+      missingFacts: missing, basis, asOf,
+    });
   }
-  if (deployerUse === false) {
-    return result("prohibited-non-consensual-material", "not_applicable", "È stato dichiarato che il deployer non usa il sistema per la finalità vietata.", { basis: { ...basis, deployerUseProhibited: false }, asOf });
+  if (providerClear && deployerClear) {
+    return result("prohibited-non-consensual-material", "not_applicable", "Le finalità del provider e l'uso dichiarato dal deployer non indicano le condizioni vietate; conservare le motivazioni e rivalutare se cambiano sistema o uso.", {
+      basis, asOf,
+    });
   }
-  return result("prohibited-non-consensual-material", "needs_information", "Per il deployer occorre chiarire la finalità concreta di utilizzo.", { missingFacts: ["deployerUseProhibited"], basis, asOf });
+  return result("prohibited-non-consensual-material", "needs_information", "Le condizioni di applicabilità non sono state determinate.", { basis, asOf });
 }
-
 function evaluateBias(role, facts, asOf) {
   const used = bool(facts.usesSpecialCategoryDataForBias);
   const basis = { role };
