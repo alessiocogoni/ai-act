@@ -43,6 +43,8 @@ Lo screening è orientativo. Dal Registro IA si può salvare la valutazione per 
 - [Regolamento (UE) 2026/1744, Digital Omnibus sull’IA](https://eur-lex.europa.eu/eli/reg/2026/1744/oj?locale=it)
 - [Commissione europea, applicazione del regolamento](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai)
 
+Il percorso **Valutazione normativa guidata** è disponibile nei workspace con account e backend attivo: presenta una sola domanda per volta, salva ogni risposta come nuova versione, conserva separatamente versione del registro normativo e versione del motore e collega la valutazione al sistema selezionato. Gli esiti restano preliminari, non approvati e basati su fatti dichiarati; non sono una certificazione di conformità. La modalità GitHub Pages è statica e non può salvare valutazioni sul server: per usare il percorso persistente occorre pubblicare il server Node.js con database persistente e frontend sulla stessa origine.
+
 ## Pubblicazione
 
 GitHub Pages serve il frontend statico dalla radice del ramo configurato. Non esegue il server Node.js. Per la modalità con account, pubblicare il server e il frontend sulla stessa origine. Tenere il database e i backup fuori da qualunque percorso pubblico. Verificare accesso, permessi, allegati e ripristino sul servizio effettivo prima di caricare dati aziendali.
