@@ -13,7 +13,7 @@ const tokenValue = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(v
 const newToken = () => randomBytes(32).toString("hex");
 const kinds = ["Azienda privata","Pubblica amministrazione","Ente del terzo settore","Altro"];
 const HOUR = 3600000, DAY = 24 * HOUR;
-export function createAccountService({db,origin,body,json,error,limit,transaction,cookie,normalizeWorkspace,aiEnabled,env=process.env,deliver}) {
+export function createAccountService({db,origin,body,json,error,limit,transaction,cookie,normalizeWorkspace,aiEnabled,env=process.env,deliver,audit=null}) {
   db.exec([
     "CREATE TABLE IF NOT EXISTS account_profiles (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', verified_at INTEGER);",
     "CREATE TABLE IF NOT EXISTS legal_acceptances (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, terms_version TEXT NOT NULL, privacy_version TEXT NOT NULL, accepted_at INTEGER NOT NULL, PRIMARY KEY(user_id,terms_version,privacy_version));",
@@ -115,6 +115,14 @@ export function createAccountService({db,origin,body,json,error,limit,transactio
         if (organization) {
           db.prepare("INSERT INTO organizations (id,payload,pdf) VALUES (?,?,?)").run(orgId,organization.payload,organization.pdf);
           db.prepare("INSERT INTO memberships VALUES (?,?,'owner')").run(orgId,id);
+          audit?.append({
+            orgId,
+            actorId: id,
+            action: "organization.created",
+            entityType: "organization",
+            entityId: orgId,
+            metadata: { source: "registration", version: 0 },
+          });
         }
       });
       // Keep the unverified account on delivery failure; the user can resend.
@@ -196,6 +204,14 @@ export function createAccountService({db,origin,body,json,error,limit,transactio
         if (!pending) throw error(400,"Invito non valido.");
         db.prepare("INSERT OR IGNORE INTO memberships VALUES (?,?,?)").run(pending.org_id,account.id,pending.role);
         db.prepare("DELETE FROM invitations WHERE id=?").run(pending.id);
+        audit?.append({
+          orgId: pending.org_id,
+          actorId: account.id,
+          action: "membership.invitation_accepted",
+          entityType: "membership",
+          entityId: account.id,
+          metadata: { role: pending.role },
+        });
       });
       return json(res,{id:invite.org_id});
     }
@@ -209,7 +225,20 @@ export function createAccountService({db,origin,body,json,error,limit,transactio
     const value=await body(req,4096);
     if (!owner()) throw error(403,"Permessi insufficienti.");
     if (req.method==="DELETE") {
-      db.prepare("DELETE FROM invitations WHERE org_id=? AND id=?").run(id,typeof value.id==="string"?value.id:"");
+      const invitation = db.prepare("SELECT id,role FROM invitations WHERE org_id=? AND id=?").get(id,typeof value.id==="string"?value.id:"");
+      transaction(()=>{
+        if (invitation) {
+          db.prepare("DELETE FROM invitations WHERE org_id=? AND id=?").run(id,invitation.id);
+          audit?.append({
+            orgId: id,
+            actorId: account.id,
+            action: "invitation.revoked",
+            entityType: "invitation",
+            entityId: invitation.id,
+            metadata: { role: invitation.role },
+          });
+        }
+      });
       return json(res,{ok:true});
     }
     if (req.method!=="POST") throw error(405,"Metodo non consentito.");
@@ -219,13 +248,35 @@ export function createAccountService({db,origin,body,json,error,limit,transactio
     const existing=userByEmail(email);
     if (existing && db.prepare("SELECT 1 FROM memberships WHERE org_id=? AND user_id=?").get(id,existing.id)) throw error(409,"Utente già presente nell’organizzazione.");
     const token=newToken(),inviteId=randomUUID();
+    const expires = Date.now()+7*DAY;
     transaction(()=>{
       db.prepare("DELETE FROM invitations WHERE org_id=? AND email=?").run(id,email);
-      db.prepare("INSERT INTO invitations VALUES (?,?,?,?,?,?)").run(inviteId,hashToken(token),id,email,role,Date.now()+7*DAY);
+      db.prepare("INSERT INTO invitations VALUES (?,?,?,?,?,?)").run(inviteId,hashToken(token),id,email,role,expires);
+      audit?.append({
+        orgId: id,
+        actorId: account.id,
+        action: "invitation.created",
+        entityType: "invitation",
+        entityId: inviteId,
+        metadata: { role, expiresAt: expires },
+      });
     });
     try {
       await send(email,"AI ACT — Invito a un’organizzazione","Sei stato invitato come "+(role==="editor"?"collaboratore":"lettore")+". Accedi o registrati con questo indirizzo email, poi accetta l’invito. Valido 7 giorni.\n\n"+link("invite",token));
-    } catch (e) { db.prepare("DELETE FROM invitations WHERE id=?").run(inviteId); throw e; }
+    } catch (e) {
+      transaction(()=>{
+        db.prepare("DELETE FROM invitations WHERE id=?").run(inviteId);
+        audit?.append({
+          orgId: id,
+          actorId: account.id,
+          action: "invitation.delivery_failed",
+          entityType: "invitation",
+          entityId: inviteId,
+          metadata: { role },
+        });
+      });
+      throw e;
+    }
     return json(res,{ok:true},201);
   }
   return {status,publicRoute,authenticateToken,accountRoute,invitationsRoute};

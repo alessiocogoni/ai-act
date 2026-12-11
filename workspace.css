@@ -568,3 +568,5 @@ body>main,body.collapsed>main{margin-left:0;width:100%;min-width:0}
 /* Strict guided journey: future stages stay out of navigation until prerequisites are met. */
 #primaryNav button[hidden]{display:none!important}
 #primaryNav button[aria-disabled="true"]{display:none!important}
+
+.audit-integrity-ok{border-left:4px solid #16845b}.audit-integrity-warning{border-left:4px solid #b45309}
