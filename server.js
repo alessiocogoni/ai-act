@@ -249,10 +249,14 @@ const normativeBooleanFacts = new Set([
   "reasonablyForeseeableReproducible","adequateSafeguards","deployerUseProhibited",
   "usesSpecialCategoryDataForBias","biasLikelyHarm","highRiskClassificationValidated",
   "strictlyNecessary","alternativeDataIneffective","safeguardsInPlace",
+  "rightsAndFreedomsSafeguards","reuseRestrictionsAndPseudonymization",
+  "accessControlsAndConfidentiality","noThirdPartyAccessOrTransfer",
+  "deletionAfterPurposeOrRetention","recordsOfProcessingRationale",
   "generatesSyntheticContent","placedOnMarketBefore2026_08_02","safetyComponent",
   "publicAuthorityOrPublicService","annex3Point2","annex3Point5bOr5c",
   "officialSimplifiedFormAvailable",
 ]);
+const normativeCategoricalFacts = new Set(["biasProcessingRole","highRiskClassification"]);
 const normativeRoles = new Set(["provider","deployer","both","unknown"]);
 const normativeScenarios = new Set(["annex1","annex3","other","unknown"]);
 
@@ -262,11 +266,17 @@ function sanitizeNormativeFacts(value, previous = {}) {
     throw error(400, "I fatti dichiarati devono essere un oggetto.");
   const clean = { ...previous };
   for (const [key, fact] of Object.entries(incoming)) {
-    if (!normativeBooleanFacts.has(key) && key !== "companySize")
+    if (!normativeBooleanFacts.has(key) && !normativeCategoricalFacts.has(key) && key !== "companySize")
       throw error(400, "Campo non previsto nei fatti dichiarati: " + key);
     if (key === "companySize") {
       if (!["sme", "startup", "smc", "other", null].includes(fact))
         throw error(400, "Dimensione aziendale non valida.");
+    } else if (key === "biasProcessingRole") {
+      if (!["provider", "deployer", "both", null].includes(fact))
+        throw error(400, "Ruolo del trattamento non valido.");
+    } else if (key === "highRiskClassification") {
+      if (!["confirmed_high_risk", "confirmed_not_high_risk", null].includes(fact))
+        throw error(400, "Stato della classificazione non valido.");
     } else if (fact !== true && fact !== false && fact !== null) {
       throw error(400, "I fatti booleani devono essere true, false o null.");
     }

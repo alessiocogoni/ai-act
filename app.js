@@ -1,5 +1,5 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211-2";
-import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT } from "./normative-registry.js?v=normative-registry-20261211-2";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211-3";
+import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT } from "./normative-registry.js?v=normative-registry-20261211-3";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
@@ -2147,6 +2147,8 @@ function bindServerNormativeAssessment(system, form) {
     if (key === "role") return options([["provider","Fornitore"],["deployer","Utilizzatore (deployer)"],["both","Entrambi"]]);
     if (key === "scenario") return options([["annex1","Allegato I · prodotti regolamentati"],["annex3","Allegato III · finalità specifiche"],["other","Altro / non determinato"]]);
     if (key === "companySize") return options([["sme","PMI"],["startup","Start-up"],["smc","Small mid-cap"],["other","Nessuna di queste / non applicabile"]]);
+    if (key === "biasProcessingRole") return options([["provider","In qualità di provider"],["deployer","In qualità di deployer"],["both","In entrambi i ruoli"]]);
+    if (key === "highRiskClassification") return options([["confirmed_high_risk","Sì, alto rischio confermato"],["confirmed_not_high_risk","No, valutazione documentata esclude l'alto rischio"]]);
     return options([["true","Sì"],["false","No"]]);
   };
   function renderStart() {
@@ -2240,7 +2242,7 @@ function bindServerNormativeAssessment(system, form) {
       submit.disabled = true;
       const patch = { expectedVersion: active.version };
       if (next.key === "role" || next.key === "scenario") patch[next.key] = answer;
-      else patch.facts = { [next.key]: next.key === "companySize" ? answer : answer === "true" };
+      else patch.facts = { [next.key]: ["companySize", "biasProcessingRole", "highRiskClassification"].includes(next.key) ? answer : answer === "true" };
       try {
         await api(base + "/" + active.id, "PATCH", patch);
         active = await api(base + "/" + active.id);

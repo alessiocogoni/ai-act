@@ -157,8 +157,8 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentResponse.status()).toBe(201);
   const assessment=await assessmentResponse.json();
   expect(assessment.registryVersion).toBe("2026-12-11.2");
-  expect(assessment.engineVersion).toBe("1.0.0");
-  expect(assessment.result.engineVersion).toBe("1.0.0");
+  expect(assessment.engineVersion).toBe("1.1.0");
+  expect(assessment.result.engineVersion).toBe("1.1.0");
   expect(assessment.version).toBe(1);
   expect(assessment.reviewStatus).toBe("unreviewed");
   expect(assessment.result.legalConclusion).toBe(false);
@@ -191,15 +191,32 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentList).toHaveLength(1);
   expect(assessmentList[0].id).toBe(assessment.id);
   expect(assessmentList[0].version).toBe(2);
-  expect(assessmentList[0].engineVersion).toBe("1.0.0");
+  expect(assessmentList[0].engineVersion).toBe("1.1.0");
   expect(assessmentList[0].facts).toBeUndefined();
   const assessmentDetail=await (await page.request.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).json();
   expect(assessmentDetail.version).toBe(2);
   expect(assessmentDetail.facts.generatesOrManipulatesRelevantMaterial).toBe(false);
   expect(assessmentDetail.result.registryVersion).toBe("2026-12-11.2");
-  expect(assessmentDetail.engineVersion).toBe("1.0.0");
-  expect(assessmentDetail.versions[0].engineVersion).toBe("1.0.0");
+  expect(assessmentDetail.engineVersion).toBe("1.1.0");
+  expect(assessmentDetail.versions[0].engineVersion).toBe("1.1.0");
   expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
+  const article4aResponse=await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
+    role:"both",scenario:"annex3",facts:{
+      usesSpecialCategoryDataForBias:true,biasProcessingRole:"both",
+      highRiskClassification:"confirmed_high_risk",biasLikelyHarm:false,
+      strictlyNecessary:true,alternativeDataIneffective:true,
+      rightsAndFreedomsSafeguards:true,reuseRestrictionsAndPseudonymization:true,
+      accessControlsAndConfidentiality:true,noThirdPartyAccessOrTransfer:true,
+      deletionAfterPurposeOrRetention:true,recordsOfProcessingRationale:true
+    }
+  }});
+  expect(article4aResponse.status()).toBe(201);
+  const article4a=await article4aResponse.json();
+  expect(article4a.engineVersion).toBe("1.1.0");
+  expect(article4a.result.evaluations.find(item=>item.ruleId==="bias-detection-special-data").status).toBe("review_required");
+  expect((await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
+    role:"provider",scenario:"annex3",facts:{usesSpecialCategoryDataForBias:true,highRiskClassification:"maybe"}
+  }})).status()).toBe(400);
   const workspaceForUi=await(await page.request.get("/api/orgs/"+id)).json();
   const systemForUi={id:"system-normative-ui",name:"ChatGPT",purpose:"Supporto alla redazione di email",risk:"Da valutare"};
   const workspaceUpdate=await page.request.put("/api/orgs/"+id,{headers,data:{

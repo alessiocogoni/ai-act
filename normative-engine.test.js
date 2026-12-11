@@ -11,7 +11,7 @@ test("unknown role and missing facts remain unresolved instead of assumed", () =
   assert.equal(result.nextQuestion.key, "role");
   assert.equal(result.legalConclusion, false);
   assert.equal(result.engineVersion, NORMATIVE_ENGINE_VERSION);
-  assert.equal(result.engineVersion, "1.0.0");
+  assert.equal(result.engineVersion, "1.1.0");
 });
 
 test("AI literacy applies to provider and deployer roles", () => {
@@ -50,42 +50,116 @@ test("deployer prohibited-practice screening is based on actual use, not provide
   assert.equal(get(result, "prohibited-non-consensual-material").status, "review_required");
 });
 
-test("Article 4a is conditional and fails closed when safeguards are missing", () => {
+test("Article 4a(1) requires every safeguard separately and does not apply the paragraph 2 harm threshold to a high-risk provider alone", () => {
+  const safeguards = {
+    strictlyNecessary: true,
+    alternativeDataIneffective: true,
+    rightsAndFreedomsSafeguards: true,
+    reuseRestrictionsAndPseudonymization: true,
+    accessControlsAndConfidentiality: true,
+    noThirdPartyAccessOrTransfer: true,
+    deletionAfterPurposeOrRetention: true,
+    recordsOfProcessingRationale: true,
+  };
   const missing = evaluateNormativeRules({
     role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: true, strictlyNecessary: true, alternativeDataIneffective: true },
+    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: true, ...safeguards, reuseRestrictionsAndPseudonymization: undefined },
   });
   assert.equal(get(missing, "bias-detection-special-data").status, "needs_information");
-  assert.equal(get(missing, "bias-detection-special-data").nextQuestion.key, "safeguardsInPlace");
+  assert.equal(get(missing, "bias-detection-special-data").nextQuestion.key, "reuseRestrictionsAndPseudonymization");
 
   const valid = evaluateNormativeRules({
-    role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
+    role: "provider", scenario: "annex3",
+    facts: {
+      usesSpecialCategoryDataForBias: true,
+      highRiskClassification: "confirmed_high_risk",
+      ...safeguards,
+    },
   });
   assert.equal(get(valid, "bias-detection-special-data").status, "conditional");
+  assert.equal(get(valid, "bias-detection-special-data").factBasis.paragraphOneApplies, true);
+  assert.equal(get(valid, "bias-detection-special-data").factBasis.paragraphTwoApplies, false);
+  assert.equal(get(valid, "bias-detection-special-data").factBasis.biasLikelyHarm, null);
 
   const invalid = evaluateNormativeRules({
-    role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: true, strictlyNecessary: false, alternativeDataIneffective: true, safeguardsInPlace: true },
+    role: "provider", scenario: "annex3",
+    facts: {
+      usesSpecialCategoryDataForBias: true,
+      highRiskClassification: "confirmed_high_risk",
+      ...safeguards,
+      accessControlsAndConfidentiality: false,
+    },
   });
   assert.equal(get(invalid, "bias-detection-special-data").status, "review_required");
 });
 
-test("high-risk provider Article 4a(1) requires a validated classification", () => {
-  const unvalidated = evaluateNormativeRules({
-    role: "provider", scenario: "annex3",
-    facts: { usesSpecialCategoryDataForBias: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
+test("Article 4a distinguishes provider and deployer processing roles when an organisation acts as both", () => {
+  const safeguards = {
+    strictlyNecessary: true,
+    alternativeDataIneffective: true,
+    rightsAndFreedomsSafeguards: true,
+    reuseRestrictionsAndPseudonymization: true,
+    accessControlsAndConfidentiality: true,
+    noThirdPartyAccessOrTransfer: true,
+    deletionAfterPurposeOrRetention: true,
+    recordsOfProcessingRationale: true,
+  };
+  const missingRole = evaluateNormativeRules({
+    role: "both", scenario: "annex3",
+    facts: { usesSpecialCategoryDataForBias: true },
   });
-  assert.equal(get(unvalidated, "bias-detection-special-data").status, "needs_information");
-  assert.equal(get(unvalidated, "bias-detection-special-data").nextQuestion.key, "highRiskClassificationValidated");
+  assert.equal(get(missingRole, "bias-detection-special-data").nextQuestion.key, "biasProcessingRole");
 
-  const validated = evaluateNormativeRules({
-    role: "provider", scenario: "annex3",
-    facts: { usesSpecialCategoryDataForBias: true, highRiskClassificationValidated: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
+  const providerOnly = evaluateNormativeRules({
+    role: "both", scenario: "annex3",
+    facts: {
+      usesSpecialCategoryDataForBias: true,
+      biasProcessingRole: "provider",
+      highRiskClassification: "confirmed_high_risk",
+      ...safeguards,
+    },
   });
-  assert.equal(get(validated, "bias-detection-special-data").status, "conditional");
+  assert.equal(get(providerOnly, "bias-detection-special-data").status, "conditional");
+  assert.equal(get(providerOnly, "bias-detection-special-data").factBasis.paragraphTwoApplies, false);
+
+  const bothRoles = evaluateNormativeRules({
+    role: "both", scenario: "annex3",
+    facts: {
+      usesSpecialCategoryDataForBias: true,
+      biasProcessingRole: "both",
+      highRiskClassification: "confirmed_high_risk",
+      biasLikelyHarm: false,
+      ...safeguards,
+    },
+  });
+  assert.equal(get(bothRoles, "bias-detection-special-data").status, "review_required");
+  assert.equal(get(bothRoles, "bias-detection-special-data").factBasis.paragraphOneApplies, true);
+  assert.equal(get(bothRoles, "bias-detection-special-data").factBasis.paragraphTwoApplies, true);
 });
 
+test("Article 4a(2) applies the harm threshold to deployers of high-risk systems and other providers", () => {
+  const safeguards = {
+    strictlyNecessary: true,
+    alternativeDataIneffective: true,
+    rightsAndFreedomsSafeguards: true,
+    reuseRestrictionsAndPseudonymization: true,
+    accessControlsAndConfidentiality: true,
+    noThirdPartyAccessOrTransfer: true,
+    deletionAfterPurposeOrRetention: true,
+    recordsOfProcessingRationale: true,
+  };
+  const deployer = evaluateNormativeRules({
+    role: "deployer", scenario: "annex3",
+    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: false, ...safeguards },
+  });
+  assert.equal(get(deployer, "bias-detection-special-data").status, "review_required");
+
+  const otherProvider = evaluateNormativeRules({
+    role: "provider", scenario: "other",
+    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: true, ...safeguards },
+  });
+  assert.equal(get(otherProvider, "bias-detection-special-data").status, "conditional");
+});
 test("Annex III and Annex I have distinct application dates", () => {
   const annex3 = evaluateNormativeRules({ role: "deployer", scenario: "annex3", asOf: "2026-12-11" });
   assert.equal(get(annex3, "high-risk-annex-iii").status, "not_yet_applicable");
@@ -147,21 +221,6 @@ test("FRIA applies only to the scoped Annex III cases and excludes point 2 and A
     asOf: "2028-08-02",
   });
   assert.equal(get(annex1, "fria-dpia-cross-reference").status, "not_applicable");
-});
-
-test("non-high-risk providers need the Article 4a(2) harm threshold", () => {
-  const missing = evaluateNormativeRules({
-    role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
-  });
-  assert.equal(get(missing, "bias-detection-special-data").status, "needs_information");
-  assert.equal(get(missing, "bias-detection-special-data").nextQuestion.key, "biasLikelyHarm");
-
-  const denied = evaluateNormativeRules({
-    role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: false, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
-  });
-  assert.equal(get(denied, "bias-detection-special-data").status, "review_required");
 });
 
 test("SME documentation is conditional on provider, high-risk use and company size", () => {
