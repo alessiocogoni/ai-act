@@ -2108,8 +2108,166 @@ function renderAssessment() {
       <div id="assessmentResult" aria-live="polite"></div>
       <p id="assessmentNotice" role="status"></p>
     </form>
+    ${renderServerNormativePanel(record)}
     <div class="assessment-sources"><a href="${sources.consolidated}">AI Act consolidato</a> · <a href="${sources.amendment}">Digital Omnibus</a> · <a href="${sources.timeline}">Calendario UE</a> · <a href="${sources.transparency}">Guida alla trasparenza</a></div>
   </div>`;
+}
+
+
+function renderServerNormativePanel(record) {
+  if (!managed || !current.id || !record) return "";
+  return `<section class="card normative-server-card" id="normativeServerCard">
+    <div class="normative-server-heading"><div><h2>Valutazione normativa strutturata</h2><p class="muted">Analisi deterministica eseguita e conservata sul server, collegata a questo sistema del Registro IA.</p></div><span class="normative-server-tag">Motore versionato</span></div>
+    <div id="normativeServerContent" aria-live="polite"><p class="muted">Caricamento della valutazione...</p></div>
+  </section>`;
+}
+
+function bindServerNormativeAssessment(system, form) {
+  const panel = $("normativeServerContent");
+  if (!panel) return;
+  const orgId = current.id;
+  const base = "orgs/" + encodeURIComponent(orgId) + "/normative-assessments";
+  const readonly = current.role === "viewer";
+  let active = null;
+  let loading = false;
+  const statusLabels = {
+    applicable: "Applicabile da approfondire",
+    not_applicable: "Non applicabile a questa regola",
+    not_yet_applicable: "Applicazione futura",
+    needs_information: "Informazioni mancanti",
+    conditional: "Condizionato",
+    review_required: "Revisione umana richiesta",
+    deadline_passed: "Termine trascorso · verificare",
+  };
+  const safe = value => esc(value == null ? "" : String(value));
+  const options = (items, selected = "") => '<option value="">Seleziona una risposta</option>' +
+    items.map(([value, label]) => '<option value="' + safe(value) + '"' + (String(selected) === String(value) ? " selected" : "") + '>' + safe(label) + '</option>').join("");
+  const questionControl = key => {
+    if (key === "role") return options([["provider","Fornitore"],["deployer","Utilizzatore (deployer)"],["both","Entrambi"]]);
+    if (key === "scenario") return options([["annex1","Allegato I · prodotti regolamentati"],["annex3","Allegato III · finalità specifiche"],["other","Altro / non determinato"]]);
+    if (key === "companySize") return options([["sme","PMI"],["startup","Start-up"],["smc","Small mid-cap"],["other","Nessuna di queste / non applicabile"]]);
+    return options([["true","Sì"],["false","No"]]);
+  };
+  function renderStart() {
+    panel.innerHTML = readonly
+      ? '<p class="muted">Non sono ancora presenti valutazioni strutturate per questo sistema. Chiedi a un amministratore o collaboratore di avviarne una.</p>'
+      : `<p>Avvia una valutazione con i dati dichiarati. Il motore propone una domanda alla volta e conserva ogni revisione.</p>
+        <form id="normativeStartForm" class="normative-start-form">
+          <div class="assessment-grid">
+            <label>Ruolo dell’organizzazione
+              <select name="role" required>
+                ${options([["unknown","Da chiarire"],["provider","Fornitore"],["deployer","Utilizzatore (deployer)"],["both","Entrambi"]], form.elements.role.value || "unknown")}
+              </select>
+            </label>
+            <label>Contesto principale
+              <select name="scenario" required>
+                ${options([["unknown","Da chiarire"],["annex1","Allegato I · prodotti regolamentati"],["annex3","Allegato III · finalità specifiche"],["other","Altro / non determinato"]], ["annex1","annex3","other"].includes(form.elements.scenario.value) ? form.elements.scenario.value : "unknown")}
+              </select>
+            </label>
+          </div>
+          <p class="field-help">La selezione del contesto è uno screening iniziale, non una classificazione legale definitiva.</p>
+          <button type="submit">Avvia valutazione strutturata</button>
+        </form>`;
+    const start = $("normativeStartForm");
+    if (start) start.onsubmit = async event => {
+      event.preventDefault();
+      if (loading) return;
+      loading = true;
+      const submit = start.querySelector('[type="submit"]');
+      submit.disabled = true;
+      try {
+        const created = await api(base, "POST", {
+          role: start.elements.role.value,
+          scenario: start.elements.scenario.value,
+          systemId: system.id,
+          facts: {},
+        });
+        active = await api(base + "/" + created.id);
+        renderDetail();
+      } catch (error) {
+        panel.insertAdjacentHTML("afterbegin", '<p class="normative-error" role="alert">' + safe(error.message) + '</p>');
+      } finally {
+        loading = false;
+        if (submit.isConnected) submit.disabled = false;
+      }
+    };
+  }
+  function renderDetail() {
+    if (!active || !panel.isConnected) return;
+    const result = active.result || {};
+    const evaluations = Array.isArray(result.evaluations) ? result.evaluations : [];
+    const next = result.nextQuestion;
+    const history = Array.isArray(active.versions) ? active.versions : [];
+    const rows = evaluations.map(item => `<details class="normative-rule">
+      <summary><span>${safe(item.title)}</span><span class="normative-status">${safe(statusLabels[item.status] || item.status)}</span></summary>
+      <p>${safe(item.reason)}</p>
+      <p class="field-help">Riferimenti: ${safe((item.provisions || []).join(", ") || "da verificare")} · Stato del dato: ${safe(item.evidenceStatus || "missing")}</p>
+      ${item.appliesFrom ? '<p class="field-help">Decorrenza: ' + safe(item.appliesFrom) + '</p>' : ""}
+      ${item.deadline ? '<p class="field-help">Termine: ' + safe(item.deadline) + '</p>' : ""}
+      ${item.requiresHumanReview ? '<p class="normative-review-note">Richiede revisione umana.</p>' : ""}
+    </details>`).join("");
+    panel.innerHTML = `<div class="normative-meta">
+      <span>Versione ${safe(active.version)}</span><span>Registro ${safe(active.registryVersion)}</span><span>Motore ${safe(active.engineVersion)}</span><span>Valutata il ${safe(result.evaluatedAt || "")}</span>
+    </div>
+    <p class="normative-review-note">Stato: ${active.reviewStatus === "reviewed" ? "Revisionata da una persona" : "Non ancora revisionata"}. Le risposte sono dichiarazioni, non evidenze verificate. Nessun esito equivale a una certificazione o a una conclusione legale.</p>
+    <div class="normative-rule-list">${rows || '<p class="muted">Nessun esito disponibile.</p>'}</div>
+    ${next ? `<form id="normativeAnswerForm" class="normative-question">
+      <h3>Prossima informazione necessaria</h3><p>${safe(next.prompt)}</p>
+      <label>La tua risposta<select name="answer" required>${questionControl(next.key)}</select></label>
+      <p class="field-help">La risposta viene registrata come dichiarata e genera una nuova versione della valutazione.</p>
+      ${readonly ? '<p class="muted">Il tuo ruolo consente la sola lettura.</p>' : '<button type="submit">Salva risposta e continua</button>'}
+    </form>` : '<p class="normative-complete-note">Non risultano altre domande nel perimetro attualmente modellato. Verifica comunque gli esiti e le informazioni mancanti con una persona competente.</p>'}
+    <details class="normative-history"><summary>Cronologia delle revisioni (${history.length})</summary><ol>${history.map(item => '<li>Versione ' + safe(item.version) + ' · ' + safe(item.createdAt ? new Date(item.createdAt).toLocaleString("it-IT") : "") + ' · registro ' + safe(item.registryVersion) + ' · motore ' + safe(item.engineVersion) + '</li>').join("")}</ol></details>
+    <button type="button" class="secondary" id="reloadNormativeAssessment">Aggiorna valutazione</button>
+    <p class="field-help">${safe(result.note || "")}</p>`;
+    panel.querySelectorAll(".normative-rule").forEach(item => {
+      item.addEventListener("toggle", () => {});
+    });
+    const answerForm = $("normativeAnswerForm");
+    if (answerForm && !readonly) answerForm.onsubmit = async event => {
+      event.preventDefault();
+      if (loading) return;
+      const answer = answerForm.elements.answer.value;
+      if (!answer) return;
+      loading = true;
+      const submit = answerForm.querySelector('[type="submit"]');
+      submit.disabled = true;
+      const patch = { expectedVersion: active.version };
+      if (next.key === "role" || next.key === "scenario") patch[next.key] = answer;
+      else patch.facts = { [next.key]: next.key === "companySize" ? answer : answer === "true" };
+      try {
+        await api(base + "/" + active.id, "PATCH", patch);
+        active = await api(base + "/" + active.id);
+        renderDetail();
+      } catch (error) {
+        panel.insertAdjacentHTML("afterbegin", '<p class="normative-error" role="alert">' + safe(error.message) + '</p>');
+      } finally {
+        loading = false;
+        if (submit.isConnected) submit.disabled = false;
+      }
+    };
+    $("reloadNormativeAssessment").onclick = load;
+  }
+  async function load() {
+    if (loading || !panel.isConnected) return;
+    loading = true;
+    try {
+      const list = await api(base + "?systemId=" + encodeURIComponent(system.id));
+      if (!panel.isConnected) return;
+      if (!list.length) {
+        active = null;
+        renderStart();
+      } else {
+        active = await api(base + "/" + list[0].id);
+        renderDetail();
+      }
+    } catch (error) {
+      panel.innerHTML = '<p class="normative-error" role="alert">' + safe(error.message) + '</p>';
+    } finally {
+      loading = false;
+    }
+  }
+  load();
 }
 
 function bindAssessment() {
@@ -2181,6 +2339,7 @@ function bindAssessment() {
     form.elements[key].onchange = () => { resultBox.replaceChildren(); notice.textContent = ""; };
   }
   if (system?.assessment) showResult();
+  if (managed && current.id && system) bindServerNormativeAssessment(system, form);
 }
 
 
