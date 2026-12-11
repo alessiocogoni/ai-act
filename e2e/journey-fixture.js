@@ -24,14 +24,14 @@ export function journeyOrganization({ name = "Orienta Srl", complete = true, ext
       status: "Verificata",
       reason: "Verifica registrata esclusivamente per test end-to-end.",
       owner: "Referente test",
-      date: "2026-11-01",
+      date: assessmentDate,
     }));
     data.complianceEvidence = rows.map((row, index) => ({
       id: "e2e-evidence-" + index,
       key: row.key,
       title: "Evidenza di test",
       reference: "Procedura interna di test",
-      date: "2026-11-01",
+      date: assessmentDate,
       note: "Dato sintetico non riferito a un'organizzazione reale.",
     }));
   }
