@@ -134,7 +134,8 @@ function extractVisuraData(rawText) {
     firstMatch(text, [/(?:CAP)\s*[:：]?\s*([0-9]{5})/i]);
   values.province = firstMatch(addressTail, [/[,(]\s*([A-Z]{2})\s*\)?\s*$/i]) ||
     lineValue(text, labelAliases.province, 40) ||
-    firstMatch(text, [/(?:Provincia)\s*[:：]?\s*([A-Z]{2})\b/i]);
+    firstMatch(text, [/(?:Provincia)\s*[:：]?\s*([A-Z]{2})\b/i]) ||
+    values.province || "";
   values.city = lineValue(text, labelAliases.city, 70) || values.city || "";
   values.country = firstMatch(text, [/(?:Stato|Paese)\s*[:：]?\s*(Italia|Repubblica\s+Italiana)/i]);
   return Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === "string" && value.trim()));
