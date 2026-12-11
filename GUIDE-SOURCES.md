@@ -1,6 +1,6 @@
 # Fonti e manutenzione della guida AI ACT
 
-Revisione mirata: 11 dicembre 2026. Registro normativo: 2026-12-11.2. Fonti ufficiali UE e italiane; non costituisce revisione legale integrale. Le norme vincolanti prevalgono su FAQ e orientamenti. Le bozze non sono norme vigenti. La data indica la revisione mirata del corpus, non un aggiornamento automatico delle singole fonti.
+Revisione mirata: 11 dicembre 2026. Registro normativo: 2026-12-11.3. Fonti ufficiali UE e italiane; non costituisce revisione legale integrale. Le norme vincolanti prevalgono su FAQ e orientamenti. Le bozze non sono norme vigenti. La data indica la revisione mirata del corpus, non un aggiornamento automatico delle singole fonti.
 
 ## Norme vincolanti e testi ufficiali
 

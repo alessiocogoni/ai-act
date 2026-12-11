@@ -1,4 +1,4 @@
-export const NORMATIVE_REGISTRY_VERSION = "2026-12-11.2";
+export const NORMATIVE_REGISTRY_VERSION = "2026-12-11.3";
 export const NORMATIVE_REGISTRY_REVIEWED_AT = "2026-12-11";
 
 export const NORMATIVE_SOURCES = Object.freeze([
@@ -239,9 +239,9 @@ export const NORMATIVE_RULES = Object.freeze([
     appliesFrom: "2026-07-27",
     subjectRoles: ["provider"],
     applicability: "Per la valutazione della classificazione ai sensi dell'art. 6(1).",
-    conditions: "La funzione prevista deve prevenire o mitigare rischi per salute e sicurezza; rileva anche il caso in cui il guasto o malfunzionamento mette in pericolo salute, sicurezza o proprietà.",
+    conditions: "L’art. 6(1) richiede entrambe le condizioni: il sistema è esso stesso un prodotto dell’allegato I oppure è destinato a essere usato come componente di sicurezza di un prodotto coperto; inoltre il prodotto richiede una valutazione di conformità da parte di terzi. L’art. 6(1a) esclude gli usi esclusivamente non legati alla sicurezza elencati; l’art. 6(1b) considera componente di sicurezza il sistema il cui guasto o malfunzionamento metterebbe in pericolo salute e sicurezza; l’art. 6(1c) esclude la valutazione di terzi richiesta soltanto per rischi non relativi a salute e sicurezza.",
     evidenceExamples: ["destinazione d'uso dichiarata", "analisi dei rischi di guasto", "mappatura della legislazione di prodotto"],
-    caveat: "La sola presenza in un prodotto soggetto a legislazione di armonizzazione non rende automaticamente il sistema ad alto rischio. Le esclusioni per funzioni non legate alla sicurezza non operano quando il guasto o malfunzionamento mette in pericolo salute e sicurezza.",
+    caveat: "La sola presenza in un prodotto soggetto a legislazione di armonizzazione non rende automaticamente il sistema ad alto rischio: devono ricorrere entrambe le condizioni dell’art. 6(1). La definizione di componente di sicurezza dell’art. 3(14) comprende anche la protezione della proprietà, ma la regola specifica dell’art. 6(1b) menziona il pericolo per salute e sicurezza. Le esclusioni e il caso della valutazione di terzi limitata a rischi non-safety devono essere verificati separatamente.",
   },
   {
     id: "high-risk-simplified-documentation",

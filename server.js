@@ -265,6 +265,8 @@ const normativeBooleanFacts = new Set([
   "accessControlsAndConfidentiality","noThirdPartyAccessOrTransfer",
   "deletionAfterPurposeOrRetention","recordsOfProcessingRationale",
   "generatesSyntheticContent","placedOnMarketBefore2026_08_02","safetyComponent",
+  "systemItselfIsRegulatedProduct","solelyNonSafetyUse","failureEndangersHealthSafety",
+  "annexIProductRegimeApplies","thirdPartyConformityAssessmentRequired","thirdPartyAssessmentOnlyNonSafetyRisks",
   "publicAuthorityOrPublicService","annex3Point2","annex3Point5bOr5c",
   "officialSimplifiedFormAvailable",
 ]);

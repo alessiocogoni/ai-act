@@ -7,10 +7,10 @@ for(const [q,t] of cases) test(q,()=>{const result=localCopilot(q,{systems:[],ta
 test("guided answers expose the reviewed normative registry version",()=>{
   const answer=localCopilot("App di nudification",{systems:[],tasks:[]});
   assert.equal(answer.reviewed,"2026-12-11");
-  assert.equal(answer.registryVersion,"2026-12-11.2");
+  assert.equal(answer.registryVersion,"2026-12-11.3");
   assert.ok(answer.references.some(ref=>ref[1].includes("2026/1744")));
   const assessment=assess({scenario:"annex3",role:"deployer",transparency:false});
-  assert.equal(assessment.registryVersion,"2026-12-11.2");
+  assert.equal(assessment.registryVersion,"2026-12-11.3");
   assert.equal(assessment.checked,"2026-12-11");
   assert.equal(sources.amendment,"https://eur-lex.europa.eu/eli/reg/2026/1744/oj?locale=it");
 });

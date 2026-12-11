@@ -11,7 +11,7 @@ test("unknown role and missing facts remain unresolved instead of assumed", () =
   assert.equal(result.nextQuestion.key, "role");
   assert.equal(result.legalConclusion, false);
   assert.equal(result.engineVersion, NORMATIVE_ENGINE_VERSION);
-  assert.equal(result.engineVersion, "1.1.0");
+  assert.equal(result.engineVersion, "1.2.0");
 });
 
 test("AI literacy applies to provider and deployer roles", () => {
@@ -160,6 +160,86 @@ test("Article 4a(2) applies the harm threshold to deployers of high-risk systems
   });
   assert.equal(get(otherProvider, "bias-detection-special-data").status, "conditional");
 });
+
+test("Article 6(1) requires both Annex I product conditions and respects paragraphs 1a-1c", () => {
+  const rule = result => get(result, "high-risk-safety-component-definition");
+  const missing = evaluateNormativeRules({ role: "provider", scenario: "annex1", facts: {} });
+  assert.equal(rule(missing).status, "needs_information");
+  assert.equal(rule(missing).nextQuestion.key, "systemItselfIsRegulatedProduct");
+
+  const excludedNonSafetyUse = evaluateNormativeRules({
+    role: "provider", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: false,
+      safetyComponent: true,
+      solelyNonSafetyUse: true,
+      failureEndangersHealthSafety: false,
+    },
+  });
+  assert.equal(rule(excludedNonSafetyUse).status, "not_applicable");
+
+  const failureOverride = evaluateNormativeRules({
+    role: "provider", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: false,
+      safetyComponent: true,
+      solelyNonSafetyUse: true,
+      failureEndangersHealthSafety: true,
+      annexIProductRegimeApplies: true,
+      thirdPartyConformityAssessmentRequired: true,
+      thirdPartyAssessmentOnlyNonSafetyRisks: false,
+    },
+  });
+  assert.equal(rule(failureOverride).status, "review_required");
+
+  const productOnlyNonSafety = evaluateNormativeRules({
+    role: "provider", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: true,
+      solelyNonSafetyUse: true,
+      failureEndangersHealthSafety: false,
+    },
+  });
+  assert.equal(rule(productOnlyNonSafety).status, "not_applicable");
+
+  const onlyNonSafetyThirdParty = evaluateNormativeRules({
+    role: "provider", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: true,
+      solelyNonSafetyUse: false,
+      annexIProductRegimeApplies: true,
+      thirdPartyConformityAssessmentRequired: true,
+      thirdPartyAssessmentOnlyNonSafetyRisks: true,
+    },
+  });
+  assert.equal(rule(onlyNonSafetyThirdParty).status, "not_applicable");
+
+  const allConditions = evaluateNormativeRules({
+    role: "provider", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: true,
+      solelyNonSafetyUse: false,
+      annexIProductRegimeApplies: true,
+      thirdPartyConformityAssessmentRequired: true,
+      thirdPartyAssessmentOnlyNonSafetyRisks: false,
+    },
+  });
+  assert.equal(rule(allConditions).status, "review_required");
+});
+
+test("Article 6(1) product classification is not assigned to deployer-only organisations", () => {
+  const result = evaluateNormativeRules({
+    role: "deployer", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: true,
+      annexIProductRegimeApplies: true,
+      thirdPartyConformityAssessmentRequired: true,
+      thirdPartyAssessmentOnlyNonSafetyRisks: false,
+    },
+  });
+  assert.equal(get(result, "high-risk-safety-component-definition").status, "not_applicable");
+});
+
 test("Annex III and Annex I have distinct application dates", () => {
   const annex3 = evaluateNormativeRules({ role: "deployer", scenario: "annex3", asOf: "2026-12-11" });
   assert.equal(get(annex3, "high-risk-annex-iii").status, "not_yet_applicable");

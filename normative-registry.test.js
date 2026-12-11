@@ -12,7 +12,7 @@ import {
 } from "./normative-registry.js";
 
 test("registry has a dated version and official primary sources", () => {
-  assert.equal(NORMATIVE_REGISTRY_VERSION, "2026-12-11.2");
+  assert.equal(NORMATIVE_REGISTRY_VERSION, "2026-12-11.3");
   assert.equal(NORMATIVE_REGISTRY_REVIEWED_AT, "2026-12-11");
   assert.ok(NORMATIVE_SOURCES.length >= 8);
   assert.ok(NORMATIVE_SOURCES.every(source => source.id && source.title && source.url && source.official === true));

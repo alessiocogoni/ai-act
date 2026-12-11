@@ -1,6 +1,6 @@
 # Motore deterministico di applicabilità normativa
 
-Stato: motore deterministico versionato (engine 1.1.0); richiede validazione normativa specialistica prima dell'uso commerciale.
+Stato: motore deterministico versionato (engine 1.2.0); richiede validazione normativa specialistica prima dell'uso commerciale.
 
 ## Principi
 
@@ -35,7 +35,8 @@ Stato: motore deterministico versionato (engine 1.1.0); richiede validazione nor
 - Art. 4: alfabetizzazione IA per provider e deployer.
 - Art. 5(1)(ba)-(bb), 1a e 1b: screening distinto per provider e deployer; le condizioni del provider non vengono confuse con l'uso del deployer.
 - Art. 4a: distingue il provider di sistemi ad alto rischio (par. 1) dai provider di altri sistemi e dai deployer, inclusi quelli di sistemi ad alto rischio (par. 2). Se l’organizzazione svolge entrambi i ruoli, il motore chiede in quale ruolo avviene lo specifico trattamento. Le condizioni del par. 1, lettere (a)-(f), e le garanzie per i diritti sono raccolte separatamente; la soglia di danno del par. 2 è richiesta solo quando quel paragrafo si applica.
-- Art. 6 e Allegati I/III: screening separato e decorrenze diverse.
+- Art. 6(1), (1a)-(1c) e Allegato I: per il ramo prodotto occorrono entrambe le condizioni di prodotto/componente di sicurezza e valutazione di conformità di terza parte; sono modellate separatamente le esclusioni per usi solo non-safety, il caso di guasto che mette in pericolo salute/sicurezza e l’eccezione per valutazioni di terza parte richieste solo per rischi non-safety. Il ramo provider è distinto dagli obblighi del deployer.
+- Art. 6(2)-(3) e Allegato III: screening separato e decorrenze diverse.
 - Art. 3(14) e 6(1a)-(1c): possibile componente di sicurezza, da validare.
 - Art. 111(4): termine transitorio per provider di sistemi generativi già sul mercato prima del 2 agosto 2026.
 - Art. 11(1): possibile documentazione tecnica semplificata per PMI, start-up e small mid-cap, subordinata al modello ufficiale.
@@ -43,7 +44,7 @@ Stato: motore deterministico versionato (engine 1.1.0); richiede validazione nor
 
 ## Limiti
 
-- Le risposte sono dichiarazioni, non evidenze verificate. Il motore non legge contratti, documenti o log per convalidarle. Le valutazioni create con engine `1.0.0` mantengono lo snapshot storico; le nuove valutazioni usano engine `1.1.0`.
+- Le risposte sono dichiarazioni, non evidenze verificate. Il motore non legge contratti, documenti o log per convalidarle. Le valutazioni create con engine `1.0.0` mantengono lo snapshot storico; le nuove valutazioni usano engine `1.2.0`.
 - Lo screening `annex1/annex3/other` non sostituisce la classificazione completa, le eccezioni dell'art. 6 o una valutazione settoriale.
 - Non sono ancora modellati tutti gli articoli, allegati, atti delegati, norme nazionali, casi transfrontalieri e interazioni GDPR.
 - I fatti devono essere raccolti progressivamente dall'assistente; non mostrare l'intero insieme di domande in un questionario.
