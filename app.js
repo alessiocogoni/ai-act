@@ -146,19 +146,14 @@ const save = () => {
   }
 };
 const titles = {
-  home: "Inizia il percorso",
   dashboard: "Dashboard",
   advisor: "AIO Advisor",
-  profile: "Organizzazione",
   systems: "Registro sistemi AI",
   risk: "Screening AI Act",
-  compliance: "Obblighi e lacune",
   tasks: "Attività e scadenze",
-  training: "Formazione",
-  docs: "Documenti e fascicolo",
-  evidence: "Archivio evidenze",
-  consultations: "Interviste e survey",
   settings: "Impostazioni",
+  compliance: "Compliance e gap analysis",
+  evidence: "Archivio evidenze",
 };
 // Keep journey navigation policy pure and independently testable.
 function journeyAccess(requestedPage) {
