@@ -434,13 +434,13 @@ const server = createServer(async (req, res) => {
         const newAssessmentId = randomUUID();
         const createdAt = Date.now();
         transaction(() => {
-          db.prepare("INSERT INTO normative_assessments (id, org_id, system_id, created_by, created_at, updated_at, version, registry_version, role, scenario, facts_json, result_json, review_status) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 'unreviewed')").run(
+          db.prepare("INSERT INTO normative_assessments (id, org_id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, facts_json, result_json, review_status) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 'unreviewed')").run(
             newAssessmentId, id, systemId, account.id, createdAt, createdAt,
-            evaluation.registryVersion, value.role, value.scenario,
+            evaluation.registryVersion, evaluation.engineVersion, value.role, value.scenario,
             JSON.stringify(cleanFacts), JSON.stringify(evaluation)
           );
-          db.prepare("INSERT INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, role, scenario, facts_json, result_json) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)").run(
-            newAssessmentId, account.id, createdAt, evaluation.registryVersion,
+          db.prepare("INSERT INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, engine_version, role, scenario, facts_json, result_json) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+            newAssessmentId, account.id, createdAt, evaluation.registryVersion, evaluation.engineVersion,
             value.role, value.scenario, JSON.stringify(cleanFacts), JSON.stringify(evaluation)
           );
           audit.append({
@@ -451,6 +451,7 @@ const server = createServer(async (req, res) => {
             entityId: newAssessmentId,
             metadata: {
               registryVersion: evaluation.registryVersion,
+              engineVersion: evaluation.engineVersion,
               role: value.role,
               scenario: value.scenario,
               systemId,
@@ -467,6 +468,7 @@ const server = createServer(async (req, res) => {
           createdBy: account.id,
           version: 1,
           registryVersion: evaluation.registryVersion,
+          engineVersion: evaluation.engineVersion,
           role: value.role,
           scenario: value.scenario,
           reviewStatus: "unreviewed",
@@ -501,13 +503,13 @@ const server = createServer(async (req, res) => {
           ...Object.keys(value.facts || {}).map(key => "facts." + key),
         ];
         transaction(() => {
-          const updated = db.prepare("UPDATE normative_assessments SET updated_at = ?, version = ?, registry_version = ?, role = ?, scenario = ?, facts_json = ?, result_json = ? WHERE org_id = ? AND id = ? AND version = ? AND review_status = 'unreviewed'").run(
-            updatedAt, nextVersion, evaluation.registryVersion, nextRole, nextScenario,
+          const updated = db.prepare("UPDATE normative_assessments SET updated_at = ?, version = ?, registry_version = ?, engine_version = ?, role = ?, scenario = ?, facts_json = ?, result_json = ? WHERE org_id = ? AND id = ? AND version = ? AND review_status = 'unreviewed'").run(
+            updatedAt, nextVersion, evaluation.registryVersion, evaluation.engineVersion, nextRole, nextScenario,
             JSON.stringify(cleanFacts), JSON.stringify(evaluation), id, assessmentId, value.expectedVersion
           );
           if (updated.changes !== 1) throw error(409, "La valutazione è stata aggiornata da un altro utente. Ricarica l'ultima versione.");
-          db.prepare("INSERT INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, role, scenario, facts_json, result_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
-            assessmentId, nextVersion, account.id, updatedAt, evaluation.registryVersion,
+          db.prepare("INSERT INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, engine_version, role, scenario, facts_json, result_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+            assessmentId, nextVersion, account.id, updatedAt, evaluation.registryVersion, evaluation.engineVersion,
             nextRole, nextScenario, JSON.stringify(cleanFacts), JSON.stringify(evaluation)
           );
           audit.append({
@@ -518,6 +520,7 @@ const server = createServer(async (req, res) => {
             entityId: assessmentId,
             metadata: {
               registryVersion: evaluation.registryVersion,
+              engineVersion: evaluation.engineVersion,
               version: nextVersion,
               changedFields,
               statusCounts: evaluation.counts,
@@ -532,6 +535,7 @@ const server = createServer(async (req, res) => {
           createdBy: row.created_by,
           version: nextVersion,
           registryVersion: evaluation.registryVersion,
+          engineVersion: evaluation.engineVersion,
           role: nextRole,
           scenario: nextScenario,
           reviewStatus: row.review_status,
@@ -544,7 +548,7 @@ const server = createServer(async (req, res) => {
         const safeLimit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 50;
         const systemId = validateNormativeSystem(id, requestUrl.searchParams.get("systemId"));
         const rows = systemId
-          ? db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? AND system_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, systemId, safeLimit)
+          ? db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? AND system_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, systemId, safeLimit)
           : db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, safeLimit);
         return json(res, rows.map(row => {
           const result = JSON.parse(row.result_json);
@@ -556,6 +560,7 @@ const server = createServer(async (req, res) => {
             updatedAt: row.updated_at,
             version: row.version,
             registryVersion: row.registry_version,
+            engineVersion: row.engine_version,
             role: row.role,
             scenario: row.scenario,
             reviewStatus: row.review_status,
@@ -566,9 +571,9 @@ const server = createServer(async (req, res) => {
         }));
       }
       if (method === "GET" && assessmentId) {
-        const row = db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
+        const row = db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
         if (!row) throw error(404, "Valutazione normativa non trovata.");
-        const versions = db.prepare("SELECT version, actor_id, created_at, registry_version, role, scenario, result_json FROM normative_assessment_versions WHERE assessment_id = ? ORDER BY version DESC").all(assessmentId);
+        const versions = db.prepare("SELECT version, actor_id, created_at, registry_version, engine_version, role, scenario, result_json FROM normative_assessment_versions WHERE assessment_id = ? ORDER BY version DESC").all(assessmentId);
         return json(res, {
           id: row.id,
           systemId: row.system_id,
@@ -577,6 +582,7 @@ const server = createServer(async (req, res) => {
           updatedAt: row.updated_at,
           version: row.version,
           registryVersion: row.registry_version,
+          engineVersion: row.engine_version,
           role: row.role,
           scenario: row.scenario,
           facts: JSON.parse(row.facts_json),
@@ -587,6 +593,7 @@ const server = createServer(async (req, res) => {
             actorId: version.actor_id,
             createdAt: version.created_at,
             registryVersion: version.registry_version,
+            engineVersion: version.engine_version,
             role: version.role,
             scenario: version.scenario,
             counts: JSON.parse(version.result_json).counts,
