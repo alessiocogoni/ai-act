@@ -17,6 +17,7 @@ test("registry has a dated version and official primary sources", () => {
   assert.ok(NORMATIVE_SOURCES.length >= 8);
   assert.ok(NORMATIVE_SOURCES.every(source => source.id && source.title && source.url && source.official === true));
   assert.equal(NORMATIVE_SOURCE_BY_ID["ai-omnibus-2026-1744"].enteredIntoForce, "2026-07-27");
+  assert.equal(NORMATIVE_SOURCE_BY_ID["ai-act-consolidated-2026-07-27"].legalStatus, "reference_only");
 });
 
 test("draft guidance is not classified as binding law", () => {
