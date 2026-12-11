@@ -50,6 +50,7 @@ db.exec(`
     updated_at INTEGER NOT NULL DEFAULT 0,
     version INTEGER NOT NULL DEFAULT 1,
     registry_version TEXT NOT NULL,
+    engine_version TEXT NOT NULL,
     role TEXT NOT NULL CHECK(role IN ('provider','deployer','both','unknown')),
     scenario TEXT NOT NULL CHECK(scenario IN ('annex1','annex3','other','unknown')),
     facts_json TEXT NOT NULL,
@@ -64,6 +65,7 @@ db.exec(`
     actor_id TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     registry_version TEXT NOT NULL,
+    engine_version TEXT NOT NULL,
     role TEXT NOT NULL,
     scenario TEXT NOT NULL,
     facts_json TEXT NOT NULL,
@@ -77,9 +79,10 @@ const assessmentColumns = new Set(db.prepare("PRAGMA table_info(normative_assess
 if (!assessmentColumns.has("system_id")) db.exec("ALTER TABLE normative_assessments ADD COLUMN system_id TEXT");
 if (!assessmentColumns.has("updated_at")) db.exec("ALTER TABLE normative_assessments ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
 if (!assessmentColumns.has("version")) db.exec("ALTER TABLE normative_assessments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+if (!assessmentColumns.has("engine_version")) db.exec("ALTER TABLE normative_assessments ADD COLUMN engine_version TEXT NOT NULL DEFAULT '1.0.0'");
 db.exec("CREATE INDEX IF NOT EXISTS normative_assessments_org_system ON normative_assessments(org_id, system_id, updated_at DESC)");
 db.prepare("UPDATE normative_assessments SET updated_at = created_at WHERE updated_at = 0").run();
-db.prepare("INSERT OR IGNORE INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, role, scenario, facts_json, result_json) SELECT id, 1, created_by, created_at, registry_version, role, scenario, facts_json, result_json FROM normative_assessments").run();
+db.prepare("INSERT OR IGNORE INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, engine_version, role, scenario, facts_json, result_json) SELECT id, 1, created_by, created_at, registry_version, engine_version, role, scenario, facts_json, result_json FROM normative_assessments").run();
 
 const files = new Map(
   [
