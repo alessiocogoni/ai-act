@@ -46,6 +46,7 @@ test("legacy synthetic marking transition is distinct and deadline is recorded",
   assert.equal(rule.appliesFrom, "2026-08-02");
   assert.equal(rule.deadline, "2026-12-02");
   assert.equal(getRuleTemporalStatus(rule, "2026-12-11"), "deadline_passed");
+  assert.equal(getRuleTemporalStatus(rule, "2026-12-01"), "applicable");
 });
 
 test("high-risk timelines remain separate for Annex III and Annex I", () => {
