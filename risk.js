@@ -1,4 +1,4 @@
-import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT } from "./normative-registry.js";
+import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT, NORMATIVE_REGISTRY_VERSION } from "./normative-registry.js";
 
 const sourceUrl = id => NORMATIVE_SOURCE_BY_ID[id]?.url || "";
 export const sources = {
@@ -57,7 +57,7 @@ export function assess({ scenario, role, transparency }) {
     if (transparency && scenario !== "transparency")
       next.push(scenarios.transparency[1]);
   }
-  return { title, next, sources, checked: NORMATIVE_REGISTRY_REVIEWED_AT };
+  return { title, next, sources, checked: NORMATIVE_REGISTRY_REVIEWED_AT, registryVersion: NORMATIVE_REGISTRY_VERSION };
 }
 
 export function localCopilot(question, workspace = {}, previousTopic = "") {
@@ -135,14 +135,14 @@ export function localCopilot(question, workspace = {}, previousTopic = "") {
   ];
   const follow = /^(e |ma |quindi |allora )?(cosa (devo|dobbiamo) fare|come (faccio|procedo)|quali (sono gli )?obblighi|e quindi)[?!. ]*$/.test(input);
   const match = (follow && topics.find(t=>t[0]===previousTopic)) || topics.find(t=>t[1].test(input));
-  if (!match) return {topic:"",text:"Non ho una risposta verificata per questa domanda. La guida locale non è un modello generativo. Prova indicando il caso d’uso, la finalità o un articolo dell’AI Act.",action:"Consulta il percorso",page:"dashboard",references:[["Commissione europea",sources.guidance]],suggestions:["Cos’è l’AI Act?","Qual è il mio ruolo?","Quali sono i sistemi ad alto rischio?"]};
+  if (!match) return {topic:"",text:"Non ho una risposta verificata per questa domanda. La guida locale non è un modello generativo. Prova indicando il caso d’uso, la finalità o un articolo dell’AI Act.",action:"Consulta il percorso",page:"dashboard",references:[["Commissione europea",sources.guidance]],suggestions:["Cos’è l’AI Act?","Qual è il mio ruolo?","Quali sono i sistemi ad alto rischio?"],registryVersion:NORMATIVE_REGISTRY_VERSION};
   const [topic,,page,action,base,references,suggestions] = match;
   let text = base;
   if (topic==="hr" && (follow || /filtra|punteggi/.test(input))) text="Registra finalità e fornitore del sistema HR; verifica art. 6 e Allegato III, documenta le decisioni influenzate dal sistema, istruzioni e supervisione umana. Valuta inoltre GDPR e gli obblighi del deployer se il sistema è ad alto rischio.";
   else if (topic==="register" && /bozz|email|\bmail\b|soltanto testi/.test(input)) text="Per un uso redazionale, registra lo strumento e la finalità; usa soltanto dati autorizzati, verifica manualmente i risultati prima dell’invio e documenta chi li controlla. Il fatto che sia generativo non determina automaticamente una classificazione ad alto rischio.";
   else if (follow) text += " Passo pratico: apri la sezione indicata e documenta la verifica con una motivazione e, se disponibile, un’evidenza.";
   const recentlyReviewed = ["literacyCertificate","newProhibition","annexException","safetyComponent","biasData","smcDocumentation"].includes(topic);
-  return {topic,text,action,page,references,reviewed:references.length ? (recentlyReviewed ? NORMATIVE_REGISTRY_REVIEWED_AT : "2026-11-27") : "",suggestions:suggestions.filter(s=>s.toLowerCase()!==String(question).toLowerCase())};
+  return {topic,text,action,page,references,reviewed:references.length ? (recentlyReviewed ? NORMATIVE_REGISTRY_REVIEWED_AT : "2026-11-27") : "",registryVersion:NORMATIVE_REGISTRY_VERSION,suggestions:suggestions.filter(s=>s.toLowerCase()!==String(question).toLowerCase())};
 }
 
 export function assessmentChecks(scenario, role, transparency) {
