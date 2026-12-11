@@ -163,6 +163,7 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessment.reviewStatus).toBe("unreviewed");
   expect(assessment.result.legalConclusion).toBe(false);
   expect(assessment.result.nextQuestion.key).toBe("generatesOrManipulatesRelevantMaterial");
+  expect((await page.request.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{assessmentVersion:1,outcome:"reviewed",note:"Revisione prima del completamento."}})).status()).toBe(409);
   const updatedAssessmentResponse=await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
     expectedVersion:1,
     facts:{
