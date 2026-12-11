@@ -1,4 +1,4 @@
-import { assess, complianceMatrix, workspacePriorities } from "./risk.js?v=compliance-pdf-20261203";
+import { assess, complianceMatrix, workspacePriorities } from "./risk.js?v=normative-registry-20261211-2";
 
 // These are operational milestones, not legal determinations.
 const present=v=>typeof v==="string"&&v.trim().length>0;
