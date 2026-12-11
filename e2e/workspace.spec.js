@@ -143,6 +143,12 @@ test("registration UI, email verification, account menu and server organization 
   await page.getByRole("button",{name:"Apri PDF"}).click();
   expect((await download).suggestedFilename()).toBe("visura.pdf");
   const {id}=(await (await page.request.get("/api/orgs")).json())[0];
+  const initialAuditResponse=await page.request.get("/api/orgs/"+id+"/audit");
+  expect(initialAuditResponse.status()).toBe(200);
+  const initialAudit=await initialAuditResponse.json();
+  expect(initialAudit.integrity.valid).toBe(true);
+  expect(initialAudit.events.map(event=>event.action)).toContain("organization.created");
+  expect(initialAudit.events.map(event=>event.action)).toContain("workspace.updated");
   const other=await playwright.request.newContext({baseURL:base});
   try{
     const reader=emailFor("reader");
@@ -152,9 +158,15 @@ test("registration UI, email verification, account menu and server organization 
     expect((await other.post("/api/login",{headers,data:{email:reader,password}})).status()).toBe(200);
     expect((await other.get("/api/orgs/"+id)).status()).toBe(404);
     expect((await other.get("/api/orgs/"+id+"/document")).status()).toBe(404);
+    expect((await other.get("/api/orgs/"+id+"/audit")).status()).toBe(404);
     expect((await page.request.post("/api/orgs/"+id+"/invitations",{headers,data:{email:reader,role:"viewer"}})).status()).toBe(201);
     const invite=await waitToken(reader,"invite");
     expect((await other.post("/api/account/invitation",{headers,data:{token:invite}})).status()).toBe(200);
+    expect((await other.get("/api/orgs/"+id+"/audit")).status()).toBe(403);
+    const updatedAudit=await (await page.request.get("/api/orgs/"+id+"/audit?limit=100")).json();
+    expect(updatedAudit.integrity.valid).toBe(true);
+    expect(updatedAudit.events.map(event=>event.action)).toContain("invitation.created");
+    expect(updatedAudit.events.map(event=>event.action)).toContain("membership.invitation_accepted");
     const workspace=await(await other.get("/api/orgs/"+id)).json();
     expect(workspace.role).toBe("viewer");
     expect(workspace.visuraData).toBeUndefined();
