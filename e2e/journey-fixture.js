@@ -48,7 +48,7 @@ export function journeyOrganization({ name = "Orienta Srl", complete = true, ext
 export async function seedJourneyOrganization(page, options = {}) {
   const organization = journeyOrganization(options);
   await page.addInitScript(org => {
-    localStorage.setItem("aio-orgs-v2", JSON.stringify([org]));
+    if (!localStorage.getItem("aio-orgs-v2")) localStorage.setItem("aio-orgs-v2", JSON.stringify([org]));
   }, organization);
   return organization;
 }
