@@ -159,7 +159,7 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessment.reviewStatus).toBe("unreviewed");
   expect(assessment.result.legalConclusion).toBe(false);
   expect(assessment.result.nextQuestion.key).toBe("generatesOrManipulatesRelevantMaterial");
-  expect((await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
+  const updatedAssessmentResponse=await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
     expectedVersion:1,
     facts:{
       generatesOrManipulatesRelevantMaterial:false,
@@ -168,13 +168,18 @@ test("registration UI, email verification, account menu and server organization 
       generatesSyntheticContent:false,
       companySize:"other",
     }
-  }})).status()).toBe(200);
+  }});
+  expect(updatedAssessmentResponse.status()).toBe(200);
+  const updatedAssessment=await updatedAssessmentResponse.json();
+  expect(updatedAssessment.version).toBe(2);
+  expect(updatedAssessment.result.nextQuestion).toBeNull();
   expect((await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
     expectedVersion:1,facts:{usesSpecialCategoryDataForBias:false}
   }})).status()).toBe(409);
   expect((await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
     role:"provider",scenario:"other",systemId:"not-in-this-organization",facts:{}
   }})).status()).toBe(404);
+  expect((await page.request.get("/api/orgs/"+id+"/normative-assessments?systemId=not-in-this-organization")).status()).toBe(404);
   expect((await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
     role:"provider",scenario:"other",facts:{email:"not-allowed@example.test"}
   }})).status()).toBe(400);
