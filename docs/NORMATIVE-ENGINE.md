@@ -1,6 +1,6 @@
 # Motore deterministico di applicabilità normativa
 
-Stato: baseline implementata nella PR #7; richiede validazione normativa specialistica prima dell'uso commerciale.
+Stato: motore deterministico versionato (engine 1.1.0); richiede validazione normativa specialistica prima dell'uso commerciale.
 
 ## Principi
 
