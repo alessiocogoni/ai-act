@@ -69,6 +69,21 @@ test("Article 4a is conditional and fails closed when safeguards are missing", (
   assert.equal(get(invalid, "bias-detection-special-data").status, "review_required");
 });
 
+test("high-risk provider Article 4a(1) requires a validated classification", () => {
+  const unvalidated = evaluateNormativeRules({
+    role: "provider", scenario: "annex3",
+    facts: { usesSpecialCategoryDataForBias: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
+  });
+  assert.equal(get(unvalidated, "bias-detection-special-data").status, "needs_information");
+  assert.equal(get(unvalidated, "bias-detection-special-data").nextQuestion.key, "highRiskClassificationValidated");
+
+  const validated = evaluateNormativeRules({
+    role: "provider", scenario: "annex3",
+    facts: { usesSpecialCategoryDataForBias: true, highRiskClassificationValidated: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
+  });
+  assert.equal(get(validated, "bias-detection-special-data").status, "conditional");
+});
+
 test("Annex III and Annex I have distinct application dates", () => {
   const annex3 = evaluateNormativeRules({ role: "deployer", scenario: "annex3", asOf: "2026-12-11" });
   assert.equal(get(annex3, "high-risk-annex-iii").status, "not_yet_applicable");
