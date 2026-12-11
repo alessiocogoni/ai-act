@@ -37,6 +37,11 @@ for (const [name,width,height] of sizes) {
     await expect(page.locator("#content h1")).toHaveText("Dashboard");
     await noOverflow(page);
 
+    // The selected workspace is deliberately not restored between sessions.
+    await page.locator(".org-picker-trigger").click();
+    await page.locator(".org-picker-menu").getByRole("button",{name:/Orienta Srl/}).click();
+    await expect(page.locator(".journey-hero")).toBeVisible();
+
     // Check the navigation and page layouts at each breakpoint. The detailed
     // workflows are exercised by journey.spec.js and workspace.spec.js.
     for (const key of ["advisor","profile","systems","risk","compliance","tasks","training","docs","evidence","consultations","settings"]) {
