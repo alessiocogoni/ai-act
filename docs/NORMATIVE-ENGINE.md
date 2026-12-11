@@ -48,3 +48,12 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 - Non sono ancora modellati tutti gli articoli, allegati, atti delegati, norme nazionali, casi transfrontalieri e interazioni GDPR.
 - I fatti devono essere raccolti progressivamente dall'assistente; non mostrare l'intero insieme di domande in un questionario.
 - Le regole vanno versionate, riesaminate sulle fonti ufficiali e approvate da un responsabile normativo. Un aggiornamento del registro non deve retro-modificare valutazioni già approvate.
+
+## Persistenza multi-tenant
+
+Il backend espone:
+- `POST /api/orgs/:id/normative-assessments`: owner/editor possono creare una valutazione. Il server esegue il motore con la versione del registro presente sul server; il client non può imporre una data storica.
+- `GET /api/orgs/:id/normative-assessments`: elenco sintetico, accessibile ai membri dell'organizzazione.
+- `GET /api/orgs/:id/normative-assessments/:assessmentId`: dettaglio dei fatti dichiarati e del risultato, sempre filtrato per organizzazione.
+
+Il backend accetta solo chiavi fattuali previste e valori booleani o categorie consentite; rifiuta testo libero e campi non previsti per evitare di trasformare il registro in un deposito di dati personali. Ogni creazione viene registrata nell'audit trail nella stessa transazione del salvataggio. Le valutazioni sono inizialmente `unreviewed`: non esiste ancora un flusso di approvazione umana né una dichiarazione di conformità. I record sono collegati all'organizzazione e vengono eliminati con essa. Al momento non sono ancora collegati a un singolo sistema dell'inventario.
