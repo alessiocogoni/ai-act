@@ -200,6 +200,27 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentDetail.engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions[0].engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
+  const workspaceForUi=await(await page.request.get("/api/orgs/"+id)).json();
+  const systemForUi={id:"system-normative-ui",name:"ChatGPT",purpose:"Supporto alla redazione di email",risk:"Da valutare"};
+  const workspaceUpdate=await page.request.put("/api/orgs/"+id,{headers,data:{
+    ...workspaceForUi,sector:"Servizi",contact:"Referente",
+    data:{...workspaceForUi.data,systems:[systemForUi]},keepDocument:true
+  }});
+  expect(workspaceUpdate.status()).toBe(200);
+  await page.reload();
+  await selectOrg(page,/Organizzazione privata/);
+  await navigate(page,"systems");
+  await page.locator('[data-assess="system-normative-ui"]').click();
+  await expect(page.locator("#normativeServerContent")).toContainText("Avvia una valutazione");
+  await page.locator("#normativeStartForm [name=role]").selectOption("deployer");
+  await page.locator("#normativeStartForm [name=scenario]").selectOption("annex3");
+  await page.getByRole("button",{name:"Avvia valutazione strutturata"}).click();
+  await expect(page.locator("#normativeServerContent")).toContainText("Versione 1");
+  await expect(page.locator("#normativeAnswerForm")).toContainText("Il sistema genera o manipola");
+  await page.locator("#normativeAnswerForm [name=answer]").selectOption("false");
+  await page.getByRole("button",{name:"Salva risposta e continua"}).click();
+  await expect(page.locator("#normativeServerContent")).toContainText("Versione 2");
+  await expect(page.locator("#normativeServerContent")).toContainText("categorie particolari");
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
   await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
