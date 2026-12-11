@@ -3,6 +3,7 @@ import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, a
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
 import { journeyProgress } from "./journey.js?v=guided-20261203";
+import { resolveJourneyAccess, journeyNavigationState } from "./journey-access.js?v=guided-access-20261210";
 import { readVisuraPdf } from "./visura.js?v=visura-20261210";
 import { dashboardSnapshot } from "./dashboard.js?v=executive-20261203";
 
@@ -154,8 +155,32 @@ const titles = {
   compliance: "Compliance e gap analysis",
   evidence: "Archivio evidenze",
 };
+// Keep journey navigation policy pure and independently testable.
+function journeyAccess(requestedPage) {
+  return resolveJourneyAccess(requestedPage, current, journeyProgress(current));
+}
+function applyJourneyAccess() {
+  const isLocked = journeyNavigationState(journeyProgress(current), current);
+  document.querySelectorAll("#primaryNav button[data-page]").forEach(button => {
+    const locked = isLocked(button.dataset.page);
+    button.hidden = locked;
+    button.disabled = locked;
+    button.setAttribute("aria-disabled", String(locked));
+    if (locked) button.title = "Completa prima la tappa precedente";
+    else button.removeAttribute("title");
+  });
+  document.querySelectorAll("#primaryNav details").forEach(group => {
+    const links = [...group.querySelectorAll("button[data-page]")];
+    group.hidden = links.length > 0 && links.every(button => button.hidden);
+  });
+}
 function go(p, system = "") {
   if (!Object.prototype.hasOwnProperty.call(titles, p)) return;
+  const access = journeyAccess(p);
+  if (!access.allowed) {
+    p = access.redirect.page;
+    system = access.redirect.system || "";
+  }
   assessmentSystem = system;
   page = p;
   filter = "";
@@ -2524,6 +2549,7 @@ async function runForm(form, action) {
 function render() {
   closeFloatingMenu();
   accountUI.renderBar();
+  applyJourneyAccess();
   if (!current.id && page !== "settings") {
     const section = titles[page] || "Dashboard";
     if (page === "dashboard") {
@@ -2575,6 +2601,7 @@ function render() {
   enhanceForms();
   if (page === "dashboard") guideDashboard();
   mountJourneyNavigation();
+  applyJourneyAccess();
   if (managed && current.role === "viewer") {
     for (const selector of [
       "#add",
