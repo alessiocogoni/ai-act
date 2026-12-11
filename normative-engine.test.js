@@ -218,6 +218,7 @@ test("Article 6(1) requires both Annex I product conditions and respects paragra
     role: "provider", scenario: "annex1",
     facts: {
       systemItselfIsRegulatedProduct: true,
+      solelyNonSafetyUse: false,
       annexIProductRegimeApplies: true,
       thirdPartyConformityAssessmentRequired: true,
       thirdPartyAssessmentOnlyNonSafetyRisks: false,
