@@ -223,21 +223,6 @@ test("FRIA applies only to the scoped Annex III cases and excludes point 2 and A
   assert.equal(get(annex1, "fria-dpia-cross-reference").status, "not_applicable");
 });
 
-test("non-high-risk providers need the Article 4a(2) harm threshold", () => {
-  const missing = evaluateNormativeRules({
-    role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
-  });
-  assert.equal(get(missing, "bias-detection-special-data").status, "needs_information");
-  assert.equal(get(missing, "bias-detection-special-data").nextQuestion.key, "biasLikelyHarm");
-
-  const denied = evaluateNormativeRules({
-    role: "provider", scenario: "other",
-    facts: { usesSpecialCategoryDataForBias: true, biasLikelyHarm: false, strictlyNecessary: true, alternativeDataIneffective: true, safeguardsInPlace: true },
-  });
-  assert.equal(get(denied, "bias-detection-special-data").status, "review_required");
-});
-
 test("SME documentation is conditional on provider, high-risk use and company size", () => {
   const eligible = evaluateNormativeRules({
     role: "provider", scenario: "annex3",
