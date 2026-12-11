@@ -60,6 +60,26 @@ test("role filter does not assign deployer-only rules to providers", () => {
   assert.ok(!deployerRules.some(rule => rule.id === "high-risk-safety-component-definition"));
 });
 
+test("all rule source identifiers resolve to official source records", () => {
+  for (const rule of NORMATIVE_RULES) {
+    for (const sourceId of rule.sourceIds) {
+      assert.ok(NORMATIVE_SOURCE_BY_ID[sourceId], rule.id + " references missing source " + sourceId);
+    }
+  }
+});
+
+test("transition deadline is not marked passed before its date", () => {
+  const rule = getNormativeRule("legacy-synthetic-marking");
+  assert.equal(getRuleTemporalStatus(rule, "2026-12-01"), "applicable");
+  assert.equal(getRuleTemporalStatus(rule, "2026-12-03"), "deadline_passed");
+});
+
+test("future high-risk obligations become applicable on their effective date", () => {
+  const rule = getNormativeRule("high-risk-annex-i");
+  assert.equal(getRuleTemporalStatus(rule, "2028-08-01"), "not_yet_applicable");
+  assert.equal(getRuleTemporalStatus(rule, "2028-08-02"), "applicable");
+});
+
 test("unknown rule identifiers are not silently fabricated", () => {
   assert.equal(getNormativeRule("not-a-real-rule"), null);
 });
