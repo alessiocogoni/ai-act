@@ -456,7 +456,7 @@ const server = createServer(async (req, res) => {
       throw error(405, "Metodo non consentito.");
     }
     if (section === "invitations") return await accounts.invitationsRoute(req,res,id,account);
-    if (section === "audit" && method === "GET") {
+    if (section === "audit" && method === "GET" && !assessmentId) {
       if (role !== "owner") throw error(403, "Solo il titolare può consultare il registro audit.");
       const rawLimit = requestUrl.searchParams.get("limit");
       const rawBefore = requestUrl.searchParams.get("before");
