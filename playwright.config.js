@@ -5,7 +5,9 @@ const baseURL = "http://127.0.0.1:" + port;
 
 export default defineConfig({
   testDir: "./e2e",
-  use: {
+  // Preserve browser diagnostics when a long end-to-end flow fails in CI.
+  reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
+  use: { trace: "retain-on-failure", screenshot: "only-on-failure", video: "retain-on-failure",
     baseURL,
     launchOptions: process.env.BROWSER_EXECUTABLE
       ? { executablePath: process.env.BROWSER_EXECUTABLE }

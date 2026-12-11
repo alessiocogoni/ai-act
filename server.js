@@ -44,9 +44,13 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS normative_assessments (
     id TEXT PRIMARY KEY,
     org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    system_id TEXT,
     created_by TEXT NOT NULL,
     created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
     registry_version TEXT NOT NULL,
+    engine_version TEXT NOT NULL,
     role TEXT NOT NULL CHECK(role IN ('provider','deployer','both','unknown')),
     scenario TEXT NOT NULL CHECK(scenario IN ('annex1','annex3','other','unknown')),
     facts_json TEXT NOT NULL,
@@ -55,8 +59,30 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS normative_assessments_org_created
     ON normative_assessments(org_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS normative_assessment_versions (
+    assessment_id TEXT NOT NULL REFERENCES normative_assessments(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    actor_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    registry_version TEXT NOT NULL,
+    engine_version TEXT NOT NULL,
+    role TEXT NOT NULL,
+    scenario TEXT NOT NULL,
+    facts_json TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    PRIMARY KEY (assessment_id, version)
+  );
 
 `);
+
+const assessmentColumns = new Set(db.prepare("PRAGMA table_info(normative_assessments)").all().map(row => row.name));
+if (!assessmentColumns.has("system_id")) db.exec("ALTER TABLE normative_assessments ADD COLUMN system_id TEXT");
+if (!assessmentColumns.has("updated_at")) db.exec("ALTER TABLE normative_assessments ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
+if (!assessmentColumns.has("version")) db.exec("ALTER TABLE normative_assessments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+if (!assessmentColumns.has("engine_version")) db.exec("ALTER TABLE normative_assessments ADD COLUMN engine_version TEXT NOT NULL DEFAULT '1.0.0'");
+db.exec("CREATE INDEX IF NOT EXISTS normative_assessments_org_system ON normative_assessments(org_id, system_id, updated_at DESC)");
+db.prepare("UPDATE normative_assessments SET updated_at = created_at WHERE updated_at = 0").run();
+db.prepare("INSERT OR IGNORE INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, engine_version, role, scenario, facts_json, result_json) SELECT id, 1, created_by, created_at, registry_version, engine_version, role, scenario, facts_json, result_json FROM normative_assessments").run();
 
 const files = new Map(
   [
@@ -218,6 +244,49 @@ function transaction(action) {
   }
 }
 
+const normativeBooleanFacts = new Set([
+  "generatesOrManipulatesRelevantMaterial","intendedPurposeProhibited",
+  "reasonablyForeseeableReproducible","adequateSafeguards","deployerUseProhibited",
+  "usesSpecialCategoryDataForBias","biasLikelyHarm","highRiskClassificationValidated",
+  "strictlyNecessary","alternativeDataIneffective","safeguardsInPlace",
+  "generatesSyntheticContent","placedOnMarketBefore2026_08_02","safetyComponent",
+  "publicAuthorityOrPublicService","annex3Point2","annex3Point5bOr5c",
+  "officialSimplifiedFormAvailable",
+]);
+const normativeRoles = new Set(["provider","deployer","both","unknown"]);
+const normativeScenarios = new Set(["annex1","annex3","other","unknown"]);
+
+function sanitizeNormativeFacts(value, previous = {}) {
+  const incoming = value === undefined ? {} : value;
+  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
+    throw error(400, "I fatti dichiarati devono essere un oggetto.");
+  const clean = { ...previous };
+  for (const [key, fact] of Object.entries(incoming)) {
+    if (!normativeBooleanFacts.has(key) && key !== "companySize")
+      throw error(400, "Campo non previsto nei fatti dichiarati: " + key);
+    if (key === "companySize") {
+      if (!["sme", "startup", "smc", "other", null].includes(fact))
+        throw error(400, "Dimensione aziendale non valida.");
+    } else if (fact !== true && fact !== false && fact !== null) {
+      throw error(400, "I fatti booleani devono essere true, false o null.");
+    }
+    clean[key] = fact;
+  }
+  return clean;
+}
+
+function validateNormativeSystem(orgId, systemId) {
+  if (systemId === undefined || systemId === null) return null;
+  if (typeof systemId !== "string" || !systemId.trim() || systemId.length > 128)
+    throw error(400, "Identificativo del sistema non valido.");
+  const row = db.prepare("SELECT payload FROM organizations WHERE id = ?").get(orgId);
+  if (!row) throw error(404, "Organizzazione non trovata.");
+  const workspace = JSON.parse(row.payload);
+  if (!Array.isArray(workspace.data?.systems) || !workspace.data.systems.some(system => system.id === systemId))
+    throw error(404, "Sistema IA non trovato nell'organizzazione.");
+  return systemId;
+}
+
 const audit = createAuditService({ db });
 const accounts = createAccountService({db,origin,body,json,error,limit,transaction,cookie,normalizeWorkspace,aiEnabled,audit});
 
@@ -356,40 +425,23 @@ const server = createServer(async (req, res) => {
         if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
         limit("normative-assessment:" + id + ":" + account.id, 30, 600_000);
         const value = await body(req, 16 * 1024);
-        const allowedRoles = ["provider", "deployer", "both", "unknown"];
-        const allowedScenarios = ["annex1", "annex3", "other", "unknown"];
-        if (!allowedRoles.includes(value.role) || !allowedScenarios.includes(value.scenario))
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw error(400, "Richiesta non valida.");
+        if (Object.keys(value).some(key => !["role","scenario","facts","systemId"].includes(key))) throw error(400, "La richiesta contiene campi non previsti.");
+        if (!normativeRoles.has(value.role) || !normativeScenarios.has(value.scenario))
           throw error(400, "Ruolo o scenario non valido.");
-        const facts = value.facts === undefined ? {} : value.facts;
-        if (!facts || typeof facts !== "object" || Array.isArray(facts))
-          throw error(400, "I fatti dichiarati devono essere un oggetto.");
-        const booleanFacts = new Set([
-          "generatesOrManipulatesRelevantMaterial","intendedPurposeProhibited",
-          "reasonablyForeseeableReproducible","adequateSafeguards","deployerUseProhibited",
-          "usesSpecialCategoryDataForBias","biasLikelyHarm","highRiskClassificationValidated",
-          "strictlyNecessary","alternativeDataIneffective","safeguardsInPlace",
-          "generatesSyntheticContent","placedOnMarketBefore2026_08_02","safetyComponent",
-          "publicAuthorityOrPublicService","annex3Point2","annex3Point5bOr5c",
-          "officialSimplifiedFormAvailable",
-        ]);
-        const allowedFactKeys = new Set([...booleanFacts, "companySize"]);
-        const cleanFacts = {};
-        for (const [key, fact] of Object.entries(facts)) {
-          if (!allowedFactKeys.has(key)) throw error(400, "Campo non previsto nei fatti dichiarati: " + key);
-          if (key === "companySize") {
-            if (!["sme", "startup", "smc", "other", null].includes(fact))
-              throw error(400, "Dimensione aziendale non valida.");
-          } else if (fact !== true && fact !== false && fact !== null) {
-            throw error(400, "I fatti booleani devono essere true, false o null.");
-          }
-          cleanFacts[key] = fact;
-        }
+        const systemId = validateNormativeSystem(id, value.systemId);
+        const cleanFacts = sanitizeNormativeFacts(value.facts);
         const evaluation = evaluateNormativeRules({ role: value.role, scenario: value.scenario, facts: cleanFacts });
         const newAssessmentId = randomUUID();
         const createdAt = Date.now();
         transaction(() => {
-          db.prepare("INSERT INTO normative_assessments (id, org_id, created_by, created_at, registry_version, role, scenario, facts_json, result_json, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unreviewed')").run(
-            newAssessmentId, id, account.id, createdAt, evaluation.registryVersion,
+          db.prepare("INSERT INTO normative_assessments (id, org_id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, facts_json, result_json, review_status) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 'unreviewed')").run(
+            newAssessmentId, id, systemId, account.id, createdAt, createdAt,
+            evaluation.registryVersion, evaluation.engineVersion, value.role, value.scenario,
+            JSON.stringify(cleanFacts), JSON.stringify(evaluation)
+          );
+          db.prepare("INSERT INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, engine_version, role, scenario, facts_json, result_json) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+            newAssessmentId, account.id, createdAt, evaluation.registryVersion, evaluation.engineVersion,
             value.role, value.scenario, JSON.stringify(cleanFacts), JSON.stringify(evaluation)
           );
           audit.append({
@@ -400,35 +452,116 @@ const server = createServer(async (req, res) => {
             entityId: newAssessmentId,
             metadata: {
               registryVersion: evaluation.registryVersion,
+              engineVersion: evaluation.engineVersion,
               role: value.role,
               scenario: value.scenario,
+              systemId,
+              version: 1,
               statusCounts: evaluation.counts,
             },
           });
         });
         return json(res, {
           id: newAssessmentId,
+          systemId,
           createdAt,
+          updatedAt: createdAt,
           createdBy: account.id,
+          version: 1,
           registryVersion: evaluation.registryVersion,
+          engineVersion: evaluation.engineVersion,
           role: value.role,
           scenario: value.scenario,
           reviewStatus: "unreviewed",
           result: evaluation,
         }, 201);
       }
+      if (method === "PATCH" && assessmentId) {
+        if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
+        limit("normative-assessment:" + id + ":" + account.id, 60, 600_000);
+        const value = await body(req, 16 * 1024);
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw error(400, "Richiesta non valida.");
+        const allowedPatchKeys = new Set(["expectedVersion", "role", "scenario", "facts"]);
+        if (Object.keys(value).some(key => !allowedPatchKeys.has(key)))
+          throw error(400, "La richiesta contiene campi non previsti.");
+        if (!Number.isInteger(value.expectedVersion) || value.expectedVersion < 1)
+          throw error(400, "Versione attesa non valida.");
+        const row = db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, role, scenario, facts_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
+        if (!row) throw error(404, "Valutazione normativa non trovata.");
+        if (row.review_status !== "unreviewed") throw error(409, "La valutazione non è più modificabile.");
+        if (row.version !== value.expectedVersion) throw error(409, "La valutazione è stata aggiornata da un altro utente. Ricarica l'ultima versione.");
+        const nextRole = value.role === undefined ? row.role : value.role;
+        const nextScenario = value.scenario === undefined ? row.scenario : value.scenario;
+        if (!normativeRoles.has(nextRole) || !normativeScenarios.has(nextScenario))
+          throw error(400, "Ruolo o scenario non valido.");
+        const cleanFacts = sanitizeNormativeFacts(value.facts, JSON.parse(row.facts_json));
+        const evaluation = evaluateNormativeRules({ role: nextRole, scenario: nextScenario, facts: cleanFacts });
+        const nextVersion = row.version + 1;
+        const updatedAt = Date.now();
+        const changedFields = [
+          ...(value.role === undefined ? [] : ["role"]),
+          ...(value.scenario === undefined ? [] : ["scenario"]),
+          ...Object.keys(value.facts || {}).map(key => "facts." + key),
+        ];
+        transaction(() => {
+          const updated = db.prepare("UPDATE normative_assessments SET updated_at = ?, version = ?, registry_version = ?, engine_version = ?, role = ?, scenario = ?, facts_json = ?, result_json = ? WHERE org_id = ? AND id = ? AND version = ? AND review_status = 'unreviewed'").run(
+            updatedAt, nextVersion, evaluation.registryVersion, evaluation.engineVersion, nextRole, nextScenario,
+            JSON.stringify(cleanFacts), JSON.stringify(evaluation), id, assessmentId, value.expectedVersion
+          );
+          if (updated.changes !== 1) throw error(409, "La valutazione è stata aggiornata da un altro utente. Ricarica l'ultima versione.");
+          db.prepare("INSERT INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, engine_version, role, scenario, facts_json, result_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+            assessmentId, nextVersion, account.id, updatedAt, evaluation.registryVersion, evaluation.engineVersion,
+            nextRole, nextScenario, JSON.stringify(cleanFacts), JSON.stringify(evaluation)
+          );
+          audit.append({
+            orgId: id,
+            actorId: account.id,
+            action: "normative.assessment.updated",
+            entityType: "normative_assessment",
+            entityId: assessmentId,
+            metadata: {
+              registryVersion: evaluation.registryVersion,
+              engineVersion: evaluation.engineVersion,
+              version: nextVersion,
+              changedFields,
+              statusCounts: evaluation.counts,
+            },
+          });
+        });
+        return json(res, {
+          id: assessmentId,
+          systemId: row.system_id,
+          createdAt: row.created_at,
+          updatedAt,
+          createdBy: row.created_by,
+          version: nextVersion,
+          registryVersion: evaluation.registryVersion,
+          engineVersion: evaluation.engineVersion,
+          role: nextRole,
+          scenario: nextScenario,
+          reviewStatus: row.review_status,
+          result: evaluation,
+        });
+      }
       if (method === "GET" && !assessmentId) {
         const rawLimit = requestUrl.searchParams.get("limit");
         const requestedLimit = rawLimit === null ? 50 : Number(rawLimit);
         const safeLimit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 50;
-        const rows = db.prepare("SELECT id, created_by, created_at, registry_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? ORDER BY created_at DESC, id DESC LIMIT ?").all(id, safeLimit);
+        const systemId = validateNormativeSystem(id, requestUrl.searchParams.get("systemId"));
+        const rows = systemId
+          ? db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? AND system_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, systemId, safeLimit)
+          : db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, safeLimit);
         return json(res, rows.map(row => {
           const result = JSON.parse(row.result_json);
           return {
             id: row.id,
+            systemId: row.system_id,
             createdBy: row.created_by,
             createdAt: row.created_at,
+            updatedAt: row.updated_at,
+            version: row.version,
             registryVersion: row.registry_version,
+            engineVersion: row.engine_version,
             role: row.role,
             scenario: row.scenario,
             reviewStatus: row.review_status,
@@ -439,18 +572,33 @@ const server = createServer(async (req, res) => {
         }));
       }
       if (method === "GET" && assessmentId) {
-        const row = db.prepare("SELECT id, created_by, created_at, registry_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
+        const row = db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
         if (!row) throw error(404, "Valutazione normativa non trovata.");
+        const versions = db.prepare("SELECT version, actor_id, created_at, registry_version, engine_version, role, scenario, result_json FROM normative_assessment_versions WHERE assessment_id = ? ORDER BY version DESC").all(assessmentId);
         return json(res, {
           id: row.id,
+          systemId: row.system_id,
           createdBy: row.created_by,
           createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          version: row.version,
           registryVersion: row.registry_version,
+          engineVersion: row.engine_version,
           role: row.role,
           scenario: row.scenario,
           facts: JSON.parse(row.facts_json),
           result: JSON.parse(row.result_json),
           reviewStatus: row.review_status,
+          versions: versions.map(version => ({
+            version: version.version,
+            actorId: version.actor_id,
+            createdAt: version.created_at,
+            registryVersion: version.registry_version,
+            engineVersion: version.engine_version,
+            role: version.role,
+            scenario: version.scenario,
+            counts: JSON.parse(version.result_json).counts,
+          })),
         });
       }
       throw error(405, "Metodo non consentito.");

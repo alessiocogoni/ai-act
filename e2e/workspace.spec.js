@@ -97,6 +97,8 @@ test("local account preview is disabled and cookie information is available",asy
   await expect(page.locator("#accountDialog")).toContainText("Non sono implementati cookie opzionali");
 });
 test("registration UI, email verification, account menu and server organization PDF",async({page,playwright})=>{
+  // This integration path exercises several password derivations and email flows.
+  test.setTimeout(60000);
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   const email=emailFor("owner");
   const statusResponse=page.waitForResponse(response=>response.url().endsWith("/api/status"));
@@ -150,7 +152,19 @@ test("registration UI, email verification, account menu and server organization 
   expect(initialAudit.events.map(event=>event.action)).toContain("organization.created");
   expect(initialAudit.events.map(event=>event.action)).toContain("workspace.updated");
   const assessmentResponse=await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
-    role:"provider",scenario:"annex3",
+    role:"provider",scenario:"annex3",facts:{}
+  }});
+  expect(assessmentResponse.status()).toBe(201);
+  const assessment=await assessmentResponse.json();
+  expect(assessment.registryVersion).toBe("2026-12-11.2");
+  expect(assessment.engineVersion).toBe("1.0.0");
+  expect(assessment.result.engineVersion).toBe("1.0.0");
+  expect(assessment.version).toBe(1);
+  expect(assessment.reviewStatus).toBe("unreviewed");
+  expect(assessment.result.legalConclusion).toBe(false);
+  expect(assessment.result.nextQuestion.key).toBe("generatesOrManipulatesRelevantMaterial");
+  const updatedAssessmentResponse=await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
+    expectedVersion:1,
     facts:{
       generatesOrManipulatesRelevantMaterial:false,
       usesSpecialCategoryDataForBias:false,
@@ -159,22 +173,33 @@ test("registration UI, email verification, account menu and server organization 
       companySize:"other",
     }
   }});
-  expect(assessmentResponse.status()).toBe(201);
-  const assessment=await assessmentResponse.json();
-  expect(assessment.registryVersion).toBe("2026-12-11.1");
-  expect(assessment.reviewStatus).toBe("unreviewed");
-  expect(assessment.result.legalConclusion).toBe(false);
-  expect(assessment.result.evaluations.find(item=>item.ruleId==="high-risk-annex-iii").status).toBe("not_yet_applicable");
+  expect(updatedAssessmentResponse.status()).toBe(200);
+  const updatedAssessment=await updatedAssessmentResponse.json();
+  expect(updatedAssessment.version).toBe(2);
+  expect(updatedAssessment.result.nextQuestion).toBeNull();
+  expect((await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
+    expectedVersion:1,facts:{usesSpecialCategoryDataForBias:false}
+  }})).status()).toBe(409);
+  expect((await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
+    role:"provider",scenario:"other",systemId:"not-in-this-organization",facts:{}
+  }})).status()).toBe(404);
+  expect((await page.request.get("/api/orgs/"+id+"/normative-assessments?systemId=not-in-this-organization")).status()).toBe(404);
   expect((await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
     role:"provider",scenario:"other",facts:{email:"not-allowed@example.test"}
   }})).status()).toBe(400);
   const assessmentList=await (await page.request.get("/api/orgs/"+id+"/normative-assessments")).json();
   expect(assessmentList).toHaveLength(1);
   expect(assessmentList[0].id).toBe(assessment.id);
+  expect(assessmentList[0].version).toBe(2);
+  expect(assessmentList[0].engineVersion).toBe("1.0.0");
   expect(assessmentList[0].facts).toBeUndefined();
   const assessmentDetail=await (await page.request.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).json();
+  expect(assessmentDetail.version).toBe(2);
   expect(assessmentDetail.facts.generatesOrManipulatesRelevantMaterial).toBe(false);
-  expect(assessmentDetail.result.registryVersion).toBe("2026-12-11.1");
+  expect(assessmentDetail.result.registryVersion).toBe("2026-12-11.2");
+  expect(assessmentDetail.engineVersion).toBe("1.0.0");
+  expect(assessmentDetail.versions[0].engineVersion).toBe("1.0.0");
+  expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
   await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
@@ -195,12 +220,14 @@ test("registration UI, email verification, account menu and server organization 
     expect((await other.get("/api/orgs/"+id+"/audit")).status()).toBe(403);
     expect((await other.get("/api/orgs/"+id+"/normative-assessments")).status()).toBe(200);
     expect((await other.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).status()).toBe(200);
+    expect((await other.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{expectedVersion:2,facts:{safetyComponent:false}}})).status()).toBe(403);
     expect((await other.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{role:"provider",scenario:"other",facts:{}}})).status()).toBe(403);
     const updatedAudit=await (await page.request.get("/api/orgs/"+id+"/audit?limit=100")).json();
     expect(updatedAudit.integrity.valid).toBe(true);
     expect(updatedAudit.events.map(event=>event.action)).toContain("invitation.created");
     expect(updatedAudit.events.map(event=>event.action)).toContain("membership.invitation_accepted");
     expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.created");
+    expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.updated");
     const workspace=await(await other.get("/api/orgs/"+id)).json();
     expect(workspace.role).toBe("viewer");
     expect(workspace.visuraData).toBeUndefined();

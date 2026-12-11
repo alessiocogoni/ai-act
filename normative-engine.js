@@ -1,8 +1,9 @@
 import {
   NORMATIVE_REGISTRY_VERSION,
-  NORMATIVE_REGISTRY_REVIEWED_AT,
   getNormativeRule,
 } from "./normative-registry.js";
+
+export const NORMATIVE_ENGINE_VERSION = "1.0.0";
 
 const QUESTIONS = Object.freeze({
   role: "Per questo sistema, l'organizzazione ne determina la finalità o lo immette sul mercato (provider), lo utilizza (deployer), oppure svolge entrambi i ruoli?",
@@ -70,6 +71,7 @@ function result(ruleId, status, reason, {
     requiresHumanReview: review || ["review_required", "conditional", "deadline_passed", "needs_information"].includes(finalStatus),
     legalConclusion: false,
     registryVersion: NORMATIVE_REGISTRY_VERSION,
+    engineVersion: NORMATIVE_ENGINE_VERSION,
     evaluatedAt: asOf,
   };
 }
@@ -328,7 +330,7 @@ export function evaluateNormativeRules({
   role = "unknown",
   scenario = "unknown",
   facts = {},
-  asOf = NORMATIVE_REGISTRY_REVIEWED_AT,
+  asOf = new Date().toISOString().slice(0, 10),
 } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) {
     throw new TypeError("La data di valutazione deve essere nel formato YYYY-MM-DD.");
@@ -354,6 +356,7 @@ export function evaluateNormativeRules({
   const nextQuestion = evaluations.find(item => item.nextQuestion)?.nextQuestion || null;
   return {
     registryVersion: NORMATIVE_REGISTRY_VERSION,
+    engineVersion: NORMATIVE_ENGINE_VERSION,
     evaluatedAt: asOf,
     role: normalizedRole,
     scenario: normalizedScenario,

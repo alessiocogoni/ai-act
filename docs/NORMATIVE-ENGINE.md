@@ -6,7 +6,7 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 
 - Il motore è deterministico e non usa LLM per decidere applicabilità o decorrenze.
 - Legge solo fatti esplicitamente dichiarati. Non trasforma un'inferenza o una risposta mancante in un fatto.
-- Ogni esito conserva identificativo della regola, articoli, fonti, versione del registro, data di valutazione e base fattuale.
+- Ogni esito conserva identificativo della regola, articoli, fonti, versione del registro normativo, versione separata del motore, data di valutazione e base fattuale.
 - Gli stati non equivalgono a conformità o violazione: non esiste uno stato "compliant".
 - Le classificazioni ad alto rischio e i casi di possibile divieto richiedono revisione umana.
 - Il risultato dichiara sempre `legalConclusion: false`.
@@ -18,7 +18,7 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 - `role`: `provider`, `deployer`, `both` oppure `unknown`.
 - `scenario`: `annex1`, `annex3`, `other` oppure `unknown`. È uno screening dichiarato, non una classificazione legale approvata.
 - `facts`: oggetto di fatti booleani o categoriali; i valori non presenti sono trattati come mancanti.
-- `asOf`: data ISO `YYYY-MM-DD`; se omessa usa la data di revisione del registro.
+- `asOf`: data ISO `YYYY-MM-DD`; se omessa il motore usa la data corrente UTC del server. La data di revisione del registro resta metadato della fonte e non sostituisce la data effettiva di valutazione. Il backend non accetta `asOf` dal client: la data è generata dal server.
 
 ## Stati
 
@@ -52,8 +52,9 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 ## Persistenza multi-tenant
 
 Il backend espone:
-- `POST /api/orgs/:id/normative-assessments`: owner/editor possono creare una valutazione. Il server esegue il motore con la versione del registro presente sul server; il client non può imporre una data storica.
+- `POST /api/orgs/:id/normative-assessments`: owner/editor possono creare una valutazione, eventualmente collegata a `systemId`. Il server verifica che il sistema appartenga alla stessa organizzazione ed esegue il motore installato sul server; il client non può imporre una data storica o versioni diverse.
 - `GET /api/orgs/:id/normative-assessments`: elenco sintetico, accessibile ai membri dell'organizzazione.
-- `GET /api/orgs/:id/normative-assessments/:assessmentId`: dettaglio dei fatti dichiarati e del risultato, sempre filtrato per organizzazione.
+- `GET /api/orgs/:id/normative-assessments/:assessmentId`: dettaglio dei fatti dichiarati, del risultato e delle versioni, sempre filtrato per organizzazione.
+- `PATCH /api/orgs/:id/normative-assessments/:assessmentId`: owner/editor aggiornano fatti e contesto con `expectedVersion`; il server applica concorrenza ottimistica e crea uno snapshot immutabile a ogni modifica.
 
-Il backend accetta solo chiavi fattuali previste e valori booleani o categorie consentite; rifiuta testo libero e campi non previsti per evitare di trasformare il registro in un deposito di dati personali. Ogni creazione viene registrata nell'audit trail nella stessa transazione del salvataggio. Le valutazioni sono inizialmente `unreviewed`: non esiste ancora un flusso di approvazione umana né una dichiarazione di conformità. I record sono collegati all'organizzazione e vengono eliminati con essa. Al momento non sono ancora collegati a un singolo sistema dell'inventario.
+Il backend accetta solo chiavi fattuali previste e valori booleani o categorie consentite; rifiuta testo libero e campi non previsti per evitare di trasformare il registro in un deposito di dati personali. Ogni creazione e modifica viene registrata nell'audit trail nella stessa transazione del salvataggio. Le valutazioni sono inizialmente `unreviewed`: non esiste ancora un flusso di approvazione umana né una dichiarazione di conformità. I record sono collegati all'organizzazione e vengono eliminati con essa. È possibile collegare un `systemId`; il server verifica che appartenga all'inventario della stessa organizzazione. Le valutazioni senza `systemId` restano a livello organizzazione.
