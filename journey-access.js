@@ -2,7 +2,7 @@
 export const journeyPageAliases = Object.freeze({ evidence: "docs" });
 
 export function resolveJourneyAccess(requestedPage, organization, progress) {
-  if (!organization?.id || ["dashboard", "settings", "advisor"].includes(requestedPage)) {
+  if (!organization?.id || ["dashboard", "settings", "advisor", "audit"].includes(requestedPage)) {
     return { allowed: true };
   }
 
@@ -33,7 +33,7 @@ export function journeyNavigationState(progress, organization) {
     const name = journeyPageAliases[page] || page;
     const index = byPage.get(name);
     return index === undefined
-      ? !["dashboard", "settings", "advisor"].includes(page) && firstIncomplete >= 0
+      ? !["dashboard", "settings", "advisor", "audit"].includes(page) && firstIncomplete >= 0
       : index > frontier;
   };
 }
