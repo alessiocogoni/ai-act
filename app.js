@@ -1,4 +1,5 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211-2";
+import { NORMATIVE_SOURCE_BY_ID } from "./normative-registry.js?v=2026-12-11.2";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
@@ -2109,7 +2110,17 @@ function renderAssessment() {
       <p id="assessmentNotice" role="status"></p>
     </form>
     <div class="assessment-sources"><a href="${sources.consolidated}">AI Act consolidato</a> · <a href="${sources.amendment}">Digital Omnibus</a> · <a href="${sources.timeline}">Calendario UE</a> · <a href="${sources.transparency}">Guida alla trasparenza</a></div>
-  </div>`;
+  </div>
+  <section class="card normative-engine-card" aria-labelledby="normativeEngineTitle">
+    <div class="normative-engine-heading">
+      <div><p class="eyebrow">PERCORSO GUIDATO · UN PASSO ALLA VOLTA</p><h2 id="normativeEngineTitle">Valutazione normativa</h2></div>
+      <span class="normative-engine-state">Valutazione preliminare</span>
+    </div>
+    <p class="muted">Approfondiamo l'applicabilità delle regole in base alle caratteristiche del sistema. Ogni risposta viene salvata con la relativa versione e può essere ripresa in seguito.</p>
+    <p id="normativeEngineNotice" role="status">${esc(!managed ? "La valutazione persistente richiede un workspace con account." : !record ? "Seleziona un sistema del Registro IA per iniziare." : dirty ? "Salva prima le modifiche al workspace." : readonly ? "Modalità sola lettura." : "Pronto per iniziare.")}</p>
+    <button id="startNormativeGuided" type="button" class="secondary" ${!managed || !record || dirty || readonly ? "disabled" : ""}>Avvia valutazione normativa guidata</button>
+    <div id="normativeEngineFlow" aria-live="polite"></div>
+  </section>`;
 }
 
 function bindAssessment() {
