@@ -2308,7 +2308,8 @@ function bindServerNormativeAssessment(system, form) {
         active = null;
         renderStart();
       } else {
-        active = await api(base + "/" + list[0].id);
+        const candidate = list.find(item => item.reviewStatus === "unreviewed" && item.nextQuestion) || list.find(item => item.reviewStatus === "unreviewed") || list[0];
+        active = await api(base + "/" + candidate.id);
         renderDetail();
       }
     } catch (error) {
