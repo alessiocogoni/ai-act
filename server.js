@@ -324,7 +324,7 @@ const server = createServer(async (req, res) => {
     }
 
     const match =
-      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations))?$/.exec(
+      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations|audit))?$/.exec(
         url,
       );
     if (!match) throw error(404, "Funzione non trovata.");
