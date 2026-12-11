@@ -4,6 +4,8 @@ import {
   getNormativeRule,
 } from "./normative-registry.js";
 
+export const NORMATIVE_ENGINE_VERSION = "1.0.0";
+
 const QUESTIONS = Object.freeze({
   role: "Per questo sistema, l'organizzazione ne determina la finalità o lo immette sul mercato (provider), lo utilizza (deployer), oppure svolge entrambi i ruoli?",
   scenario: "Qual è la finalità prevista del sistema rispetto agli ambiti degli Allegati I e III?",
@@ -70,6 +72,7 @@ function result(ruleId, status, reason, {
     requiresHumanReview: review || ["review_required", "conditional", "deadline_passed", "needs_information"].includes(finalStatus),
     legalConclusion: false,
     registryVersion: NORMATIVE_REGISTRY_VERSION,
+    engineVersion: NORMATIVE_ENGINE_VERSION,
     evaluatedAt: asOf,
   };
 }
@@ -354,6 +357,7 @@ export function evaluateNormativeRules({
   const nextQuestion = evaluations.find(item => item.nextQuestion)?.nextQuestion || null;
   return {
     registryVersion: NORMATIVE_REGISTRY_VERSION,
+    engineVersion: NORMATIVE_ENGINE_VERSION,
     evaluatedAt: asOf,
     role: normalizedRole,
     scenario: normalizedScenario,
