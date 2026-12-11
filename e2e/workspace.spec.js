@@ -205,7 +205,7 @@ test("registration UI, email verification, account menu and server organization 
   await page.locator("#add").click();
   await page.locator('#fields [name="name"]').fill("Assistente test");
   await page.locator('#fields [name="purpose"]').fill("Supporto alla redazione di bozze interne");
-  await page.locator("#editForm button[type=submit]").click();
+  await page.locator("#editForm").getByRole("button",{name:"Salva",exact:true}).click();
   await page.getByRole("button",{name:"Salva modifiche sul server"}).click();
   await expect(page.locator("#accountStatus")).toContainText("Salvataggio completato.");
 
