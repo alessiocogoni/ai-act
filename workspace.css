@@ -564,3 +564,7 @@ body>main,body.collapsed>main{margin-left:0;width:100%;min-width:0}
 @media(prefers-reduced-motion:reduce){#content .executive-kpi{transition:none}}
 
 .visura-extracted{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}.visura-extracted p{overflow-wrap:anywhere;margin:8px 0}.visura-extracted small{display:block;margin-top:8px;color:var(--muted)}#visuraAnalysisStatus{min-height:1.4em;margin:8px 0}.visura-extracted[hidden]{display:none}
+
+/* Strict guided journey: future stages stay out of navigation until prerequisites are met. */
+#primaryNav button[hidden]{display:none!important}
+#primaryNav button[aria-disabled="true"]{display:none!important}

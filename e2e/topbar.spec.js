@@ -1,9 +1,14 @@
 import {test,expect} from "@playwright/test";
+import { seedJourneyOrganization } from "./journey-fixture.js";
+
 for(const width of [1440,390]){
   test("top navigation remains accessible at "+width,async({page})=>{
     await page.setViewportSize({width,height:900});
     await page.route("**/api/status",route=>route.fulfill({json:{available:false,accountEnabled:false}}));
+    await seedJourneyOrganization(page);
     await page.goto("/");
+    await page.locator(".org-picker-trigger").click();
+    await page.locator(".org-picker-menu").getByRole("button",{name:/Orienta Srl/}).click();
     const bar=page.locator(".site-topbar"),main=page.locator("main"),nav=page.locator("#primaryNav");
     await expect(bar.locator("#accountToolbar")).toBeVisible();
     await expect(bar.locator(".org-picker-trigger")).toBeVisible();
