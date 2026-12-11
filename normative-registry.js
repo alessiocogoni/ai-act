@@ -249,9 +249,9 @@ export const NORMATIVE_RULES = Object.freeze([
     sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744"],
     provisions: ["Art. 11(1)"],
     legalStatus: "binding",
-    state: "in_force",
+    state: "conditional",
     subjectRoles: ["provider"],
-    applicability: "PMI, start-up e small mid-cap che scelgono la modalità semplificata per la documentazione tecnica di sistemi ad alto rischio.",
+    applicability: "PMI, start-up e small mid-cap che devono predisporre la documentazione tecnica di sistemi ad alto rischio e scelgono la modalità semplificata quando il modello ufficiale è disponibile.",
     conditions: "La Commissione deve stabilire un modello semplificato mirato; gli organismi notificati dovranno accettare il modello previsto dalla norma.",
     evidenceExamples: ["documentazione tecnica compilata sul modello ufficiale quando disponibile"],
     caveat: "Non sostituire il modello della Commissione con un formato interno presentandolo come equivalente. La proporzionalità non elimina i requisiti sostanziali.",
@@ -281,12 +281,13 @@ export function getRuleTemporalStatus(rule, asOf = NORMATIVE_REGISTRY_REVIEWED_A
   if (rule.deadline && asOf > rule.deadline) return "deadline_passed";
   if (rule.deadline && asOf <= rule.deadline) return "applicable";
   if (rule.state === "implementation_pending") return "implementation_pending";
+  if (rule.state === "conditional") return "conditional";
   if (rule.state === "future_application") return "applicable";
   return rule.state || "unknown";
 }
 
 export function getNormativeRules({ role, asOf = NORMATIVE_REGISTRY_REVIEWED_AT } = {}) {
   return NORMATIVE_RULES
-    .filter(rule => !role || rule.subjectRoles.includes(role))
+    .filter(rule => !role || role === "unknown" || rule.subjectRoles.includes(role))
     .map(rule => ({ ...rule, temporalStatus: getRuleTemporalStatus(rule, asOf) }));
 }
