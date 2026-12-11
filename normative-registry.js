@@ -16,8 +16,8 @@ export const NORMATIVE_SOURCES = Object.freeze([
   {
     id: "ai-act-consolidated-2026-07-27",
     title: "AI Act – testo consolidato al 27 luglio 2026",
-    type: "consolidated_text",
-    legalStatus: "binding_text",
+    type: "consolidated_reference",
+    legalStatus: "reference_only",
     state: "current_consolidation",
     jurisdiction: "EU",
     official: true,
@@ -184,7 +184,7 @@ export const NORMATIVE_RULES = Object.freeze([
     applicability: "Provider: immissione sul mercato o messa in servizio nei casi definiti dall'art. 5(1a)(a). Deployer: uso per la finalità vietata ai sensi dell'art. 5(1a)(b).",
     conditions: "Per il materiale intimo: rappresentazione realistica di parti intime o attività sessualmente esplicite di persona fisica identificabile senza consenso libero, specifico, informato, inequivocabile ed esplicito. Per il materiale relativo a minori si applicano i rinvii alla direttiva 2011/93/UE e la difesa prevista dal diritto nazionale.",
     evidenceExamples: ["valutazione delle finalità previste", "analisi degli esiti ragionevolmente prevedibili e riproducibili", "misure tecniche e salvaguardie", "processi di gestione degli abusi e delle segnalazioni"],
-    caveat: "Per i provider rilevano finalità prevista o risultato ragionevolmente prevedibile e riproducibile senza salvaguardie adeguate. Per i deployer è vietato l'uso intenzionale per tali finalità; non ogni generazione accidentale o uso lecito rientra nel divieto.",
+    caveat: "Per i provider rilevano finalità prevista o risultato ragionevolmente prevedibile e riproducibile senza salvaguardie adeguate. Per i deployer è vietato l'uso intenzionale per tali finalità; non ogni generazione accidentale o uso lecito rientra nel divieto. La manipolazione che non aumenta l'esposizione delle parti intime né altera la natura delle attività sessualmente esplicite non costituisce manipolazione ai sensi dell'art. 5(1b).",
   },
   {
     id: "legacy-synthetic-marking",
@@ -241,7 +241,7 @@ export const NORMATIVE_RULES = Object.freeze([
     applicability: "Per la valutazione della classificazione ai sensi dell'art. 6(1).",
     conditions: "La funzione prevista deve prevenire o mitigare rischi per salute e sicurezza; rileva anche il caso in cui il guasto o malfunzionamento mette in pericolo salute, sicurezza o proprietà.",
     evidenceExamples: ["destinazione d'uso dichiarata", "analisi dei rischi di guasto", "mappatura della legislazione di prodotto"],
-    caveat: "La sola presenza in un prodotto soggetto a legislazione di armonizzazione non rende automaticamente il sistema ad alto rischio.",
+    caveat: "La sola presenza in un prodotto soggetto a legislazione di armonizzazione non rende automaticamente il sistema ad alto rischio. Le esclusioni per funzioni non legate alla sicurezza non operano quando il guasto o malfunzionamento mette in pericolo salute e sicurezza.",
   },
   {
     id: "high-risk-simplified-documentation",
