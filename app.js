@@ -2200,6 +2200,7 @@ function bindServerNormativeAssessment(system, form) {
     const result = active.result || {};
     const evaluations = Array.isArray(result.evaluations) ? result.evaluations : [];
     const next = result.nextQuestion;
+    const unresolved = evaluations.some(item => item.status === "needs_information");
     const history = Array.isArray(active.versions) ? active.versions : [];
     const reviews = Array.isArray(active.reviews) ? active.reviews : [];
     const latestReview = reviews[0] || null;
@@ -2230,14 +2231,14 @@ function bindServerNormativeAssessment(system, form) {
       <label>La tua risposta<select name="answer" required>${questionControl(next.key)}</select></label>
       <p class="field-help">La risposta viene registrata come dichiarata e genera una nuova versione della valutazione.</p>
       ${readonly ? '<p class="muted">Il tuo ruolo consente la sola lettura.</p>' : '<button type="submit">Salva risposta e continua</button>'}
-    </form>` : '<p class="normative-complete-note">Non risultano altre domande nel perimetro attualmente modellato. Verifica gli esiti e le informazioni mancanti con una persona competente.</p>'}
-    ${!readonly && !next && active.reviewStatus === "unreviewed" && !changesRequested ? `<form id="normativeReviewForm" class="normative-question">
+    </form>` : unresolved ? '<p class="normative-review-note">Restano informazioni mancanti, ma non è disponibile una domanda automatica per completarle. Non segnare questa valutazione come esaminata: richiede un approfondimento umano.</p>' : '<p class="normative-complete-note">Non risultano altre domande nel perimetro attualmente modellato. Verifica gli esiti e le informazioni mancanti con una persona competente.</p>'}
+    ${!readonly && !next && !unresolved && active.reviewStatus === "unreviewed" && !changesRequested ? `<form id="normativeReviewForm" class="normative-question">
       <h3>Revisione umana</h3>
       <label>Nota del revisore<textarea name="note" minlength="10" maxlength="2000" required placeholder="Descrivi cosa hai esaminato o quali nuovi elementi sono necessari."></textarea></label>
       <p class="field-help">La revisione attesta l'esame umano di questa versione; non certifica la conformità legale.</p>
       <div class="normative-review-actions"><button type="submit" name="outcome" value="reviewed">Segna come esaminata</button><button type="submit" class="secondary" name="outcome" value="changes_requested">Richiedi nuova valutazione</button></div>
     </form>` : ""}
-    ${!readonly && !next && (active.reviewStatus === "reviewed" || changesRequested) ? '<button type="button" class="secondary" id="newNormativeAssessment">Avvia nuova valutazione</button>' : ""}
+    ${!readonly && !next && !unresolved && (active.reviewStatus === "reviewed" || changesRequested) ? '<button type="button" class="secondary" id="newNormativeAssessment">Avvia nuova valutazione</button>' : ""}
     <details class="normative-history"><summary>Cronologia delle versioni (${history.length})</summary><ol>${history.map(item => '<li>Versione ' + safe(item.version) + ' · ' + safe(item.createdAt ? new Date(item.createdAt).toLocaleString("it-IT") : "") + ' · registro ' + safe(item.registryVersion) + ' · motore ' + safe(item.engineVersion) + '</li>').join("")}</ol></details>
     <details class="normative-history"><summary>Revisioni umane (${reviews.length})</summary><ol>${reviews.map(item => '<li>' + safe(item.outcome === "reviewed" ? "Esaminata" : "Nuova valutazione richiesta") + ' · versione ' + safe(item.assessmentVersion) + ' · ' + safe(new Date(item.createdAt).toLocaleString("it-IT")) + ' · ' + safe(item.note) + '</li>').join("")}</ol></details>
     <button type="button" class="secondary" id="reloadNormativeAssessment">Aggiorna valutazione</button>
