@@ -472,7 +472,7 @@ export function evaluateNormativeRules({
     evaluateAnnex("high-risk-annex-i", normalizedScenario, "annex1", asOf),
     evaluateProhibited(normalizedRole, facts, asOf),
     evaluateBias(normalizedRole, normalizedScenario, facts, asOf),
-    evaluateSafetyComponent(normalizedScenario, facts, asOf),
+    evaluateSafetyComponent(role, normalizedScenario, facts, asOf),
     evaluateLegacyMarking(normalizedRole, facts, asOf),
     evaluateSimplifiedDocumentation(normalizedRole, normalizedScenario, facts, asOf),
     evaluateFria(normalizedRole, normalizedScenario, facts, asOf),
