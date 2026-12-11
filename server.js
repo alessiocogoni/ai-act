@@ -12,6 +12,7 @@ import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { sources, validComplianceData } from "./risk.js";
 import { createAccountService } from "./account-service.js";
+import { createAuditService } from "./audit-service.js";
 
 const derive = promisify(scrypt);
 const port = Number(process.env.PORT || 8000);
@@ -200,7 +201,8 @@ function transaction(action) {
   }
 }
 
-const accounts = createAccountService({db,origin,body,json,error,limit,transaction,cookie,normalizeWorkspace,aiEnabled});
+const audit = createAuditService({ db });
+const accounts = createAccountService({db,origin,body,json,error,limit,transaction,cookie,normalizeWorkspace,aiEnabled,audit});
 
 async function copilot(req, res, account) {
   if (!aiEnabled) throw error(503, "Copilota AI non configurato.");
@@ -253,6 +255,7 @@ const server = createServer(async (req, res) => {
   );
   res.setHeader("Cache-Control", "no-store");
   const url = req.url?.split("?")[0];
+  const requestUrl = new URL(req.url || "/", origin);
   const method = req.method;
   try {
     if (url === "/api/status" && method === "GET")
@@ -308,6 +311,14 @@ const server = createServer(async (req, res) => {
           id,
           account.id,
         );
+        audit.append({
+          orgId: id,
+          actorId: account.id,
+          action: "organization.created",
+          entityType: "organization",
+          entityId: id,
+          metadata: { source: "workspace", version: 0 },
+        });
       });
       return json(res, { id }, 201);
     }
@@ -324,6 +335,21 @@ const server = createServer(async (req, res) => {
     const role = member.get(id, account.id)?.role;
     if (!role) throw error(404, "Organizzazione non trovata.");
     if (section === "invitations") return await accounts.invitationsRoute(req,res,id,account);
+    if (section === "audit" && method === "GET") {
+      if (role !== "owner") throw error(403, "Solo il titolare può consultare il registro audit.");
+      const rawLimit = requestUrl.searchParams.get("limit");
+      const rawBefore = requestUrl.searchParams.get("before");
+      const requestedLimit = rawLimit === null ? 50 : Number(rawLimit);
+      const requestedBefore = rawBefore === null ? undefined : Number(rawBefore);
+      return json(res, {
+        integrity: audit.verify(id),
+        events: audit.list(id, {
+          limit: Number.isInteger(requestedLimit) ? requestedLimit : 50,
+          before: Number.isInteger(requestedBefore) ? requestedBefore : undefined,
+        }),
+      });
+    }
+    if (section === "audit") throw error(405, "Metodo non consentito.");
     if (section === "copilot" && method === "POST")
       return await copilot(req, res, account);
     if (section === "document" && method === "GET") {
@@ -363,25 +389,57 @@ const server = createServer(async (req, res) => {
         payload.visura = JSON.parse(old.payload).visura;
         normalized.payload = JSON.stringify(payload);
       }
-      const result = db
-        .prepare(
-          "UPDATE organizations SET payload = ?, pdf = ?, version = version + 1 WHERE id = ? AND version = ?",
-        )
-        .run(
-          normalized.payload,
-          samePDF ? old.pdf : normalized.pdf,
-          id,
-          typeof value.version === "number" ? value.version : -1,
-        );
-      if (!result.changes)
-        throw error(
-          409,
-          "Workspace aggiornato altrove. Esporta la bozza o ricarica prima di riprovare.",
-        );
-      return json(res, { version: value.version + 1 });
+      const expectedVersion = typeof value.version === "number" ? value.version : -1;
+      const changedFields = Object.keys(value).filter(key => [
+        "name","kind","sector","contact","displayName","vat","fiscalCode",
+        "legalForm","ateco","rea","registrationDate","incorporationDate",
+        "address","postalCode","city","province","country","phone","email",
+        "pec","data","logoData","visura","visuraExtraction",
+      ].includes(key));
+      transaction(() => {
+        const result = db
+          .prepare(
+            "UPDATE organizations SET payload = ?, pdf = ?, version = version + 1 WHERE id = ? AND version = ?",
+          )
+          .run(
+            normalized.payload,
+            samePDF ? old.pdf : normalized.pdf,
+            id,
+            expectedVersion,
+          );
+        if (!result.changes)
+          throw error(
+            409,
+            "Workspace aggiornato altrove. Esporta la bozza o ricarica prima di riprovare.",
+          );
+        audit.append({
+          orgId: id,
+          actorId: account.id,
+          action: "workspace.updated",
+          entityType: "workspace",
+          entityId: id,
+          metadata: {
+            fromVersion: expectedVersion,
+            toVersion: expectedVersion + 1,
+            changedFields,
+          },
+        });
+      });
+      return json(res, { version: expectedVersion + 1 });
     }
     if (!section && method === "DELETE" && role === "owner") {
-      db.prepare("DELETE FROM organizations WHERE id = ?").run(id);
+      transaction(() => {
+        const version = db.prepare("SELECT version FROM organizations WHERE id = ?").get(id)?.version ?? 0;
+        audit.append({
+          orgId: id,
+          actorId: account.id,
+          action: "organization.deleted",
+          entityType: "organization",
+          entityId: id,
+          metadata: { version },
+        });
+        db.prepare("DELETE FROM organizations WHERE id = ?").run(id);
+      });
       return json(res, {});
     }
     if (section === "members" && role === "owner") {
@@ -418,14 +476,25 @@ const server = createServer(async (req, res) => {
           throw error(403, "Permessi insufficienti.");
         const existingRole = member.get(id,user.id)?.role;
         if (!existingRole || existingRole === "owner") throw error(400,"Modifica soltanto i permessi di un membro già presente. Per nuovi utenti usa gli inviti.");
-        if (nextRole === "remove")
-          db.prepare(
-            "DELETE FROM memberships WHERE org_id = ? AND user_id = ? AND role != 'owner'",
-          ).run(id, user.id);
-        else
-          db.prepare(
-            "INSERT INTO memberships VALUES (?, ?, ?) ON CONFLICT(org_id,user_id) DO UPDATE SET role = excluded.role WHERE role != 'owner'",
-          ).run(id, user.id, nextRole);
+        transaction(() => {
+          if (nextRole === "remove") {
+            db.prepare(
+              "DELETE FROM memberships WHERE org_id = ? AND user_id = ? AND role != 'owner'",
+            ).run(id, user.id);
+          } else {
+            db.prepare(
+              "INSERT INTO memberships VALUES (?, ?, ?) ON CONFLICT(org_id,user_id) DO UPDATE SET role = excluded.role WHERE role != 'owner'",
+            ).run(id, user.id, nextRole);
+          }
+          audit.append({
+            orgId: id,
+            actorId: account.id,
+            action: nextRole === "remove" ? "membership.removed" : "membership.role_changed",
+            entityType: "membership",
+            entityId: user.id,
+            metadata: { memberId: user.id, previousRole: existingRole, role: nextRole },
+          });
+        });
         return json(res, {});
       }
     }
