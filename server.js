@@ -508,9 +508,11 @@ const server = createServer(async (req, res) => {
         if (!Number.isInteger(value.assessmentVersion) || value.assessmentVersion < 1) throw error(400, "Versione della valutazione non valida.");
         if (!["reviewed", "changes_requested"].includes(value.outcome)) throw error(400, "Esito della revisione non valido.");
         if (typeof value.note !== "string" || value.note.trim().length < 10 || value.note.trim().length > 2000) throw error(400, "La nota di revisione deve contenere da 10 a 2000 caratteri.");
-        const row = db.prepare("SELECT id, version, registry_version, engine_version FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
+        const row = db.prepare("SELECT id, version, registry_version, engine_version, result_json FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
         if (!row) throw error(404, "Valutazione normativa non trovata.");
         if (row.version !== value.assessmentVersion) throw error(409, "La valutazione è stata aggiornata. Ricarica la versione più recente.");
+        const currentResult = JSON.parse(row.result_json);
+        if (value.outcome === "reviewed" && (currentResult.nextQuestion || currentResult.evaluations.some(item => item.status === "needs_information"))) throw error(409, "Completa prima le informazioni richieste prima di segnare la valutazione come esaminata.");
         const reviewId = randomUUID();
         const createdAt = Date.now();
         const reviewStatus = value.outcome === "reviewed" ? "reviewed" : "unreviewed";
@@ -543,7 +545,7 @@ const server = createServer(async (req, res) => {
           reviewStatus,
         }, 201);
       }
-      if (method === "PATCH" && assessmentId) {
+      if (method === "PATCH" && assessmentId && !subresource) {
         if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
         limit("normative-assessment:" + id + ":" + account.id, 60, 600_000);
         const value = await body(req, 16 * 1024);
@@ -638,7 +640,7 @@ const server = createServer(async (req, res) => {
           };
         }));
       }
-      if (method === "GET" && assessmentId) {
+      if (method === "GET" && assessmentId && !subresource) {
         const row = db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
         if (!row) throw error(404, "Valutazione normativa non trovata.");
         const versions = db.prepare("SELECT version, actor_id, created_at, registry_version, engine_version, role, scenario, result_json FROM normative_assessment_versions WHERE assessment_id = ? ORDER BY version DESC").all(assessmentId);
