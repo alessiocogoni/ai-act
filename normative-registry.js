@@ -94,6 +94,28 @@ export const NORMATIVE_SOURCES = Object.freeze([
     note: "Non trattare come norma vincolante né come orientamento definitivo.",
   },
   {
+    id: "gdpr-2016-679",
+    title: "Regolamento (UE) 2016/679 – GDPR",
+    type: "binding_regulation",
+    legalStatus: "binding",
+    state: "in_force",
+    jurisdiction: "EU",
+    official: true,
+    url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=it",
+    reviewedAt: NORMATIVE_REGISTRY_REVIEWED_AT,
+  },
+  {
+    id: "directive-2011-93-eu",
+    title: "Direttiva 2011/93/UE sulla lotta contro l'abuso e lo sfruttamento sessuale dei minori",
+    type: "binding_directive",
+    legalStatus: "binding",
+    state: "in_force",
+    jurisdiction: "EU",
+    official: true,
+    url: "https://eur-lex.europa.eu/eli/dir/2011/93/oj?locale=it",
+    reviewedAt: NORMATIVE_REGISTRY_REVIEWED_AT,
+  },
+  {
     id: "it-law-132-2025",
     title: "Legge italiana 23 settembre 2025, n. 132",
     type: "binding_law",
@@ -139,7 +161,7 @@ export const NORMATIVE_RULES = Object.freeze([
   {
     id: "bias-detection-special-data",
     title: "Trattamento eccezionale di categorie particolari per rilevare e correggere bias",
-    sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744"],
+    sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744", "gdpr-2016-679"],
     provisions: ["Art. 4a", "Art. 9 GDPR"],
     legalStatus: "binding",
     state: "in_force",
@@ -153,7 +175,7 @@ export const NORMATIVE_RULES = Object.freeze([
   {
     id: "prohibited-non-consensual-material",
     title: "Divieti relativi a materiale intimo non consensuale e materiale di abuso sessuale su minori",
-    sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744"],
+    sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744", "directive-2011-93-eu"],
     provisions: ["Art. 5(1)(ba)", "Art. 5(1)(bb)", "Art. 5(1a)", "Art. 5(1b)"],
     legalStatus: "binding",
     state: "in_force",
@@ -237,7 +259,7 @@ export const NORMATIVE_RULES = Object.freeze([
   {
     id: "fria-dpia-cross-reference",
     title: "Coordinamento tra FRIA e DPIA",
-    sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744"],
+    sourceIds: ["ai-act-2024-1689", "ai-omnibus-2026-1744", "gdpr-2016-679"],
     provisions: ["Art. 27(4)-(5)", "Art. 35 GDPR"],
     legalStatus: "binding",
     state: "in_force",
@@ -258,6 +280,7 @@ export function getRuleTemporalStatus(rule, asOf = NORMATIVE_REGISTRY_REVIEWED_A
   if (rule.appliesFrom && asOf < rule.appliesFrom) return "not_yet_applicable";
   if (rule.deadline && asOf > rule.deadline) return "deadline_passed";
   if (rule.state === "implementation_pending") return "implementation_pending";
+  if (rule.state === "future_application") return "applicable";
   return rule.state || "unknown";
 }
 
