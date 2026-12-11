@@ -82,6 +82,12 @@ test("future high-risk obligations become applicable on their effective date", (
   assert.equal(getRuleTemporalStatus(rule, "2028-08-02"), "applicable");
 });
 
+test("conditional rules are not presented as universally applicable", () => {
+  assert.equal(getRuleTemporalStatus(getNormativeRule("fria-dpia-cross-reference"), "2026-12-11"), "conditional");
+  assert.equal(getRuleTemporalStatus(getNormativeRule("high-risk-simplified-documentation"), "2026-12-11"), "conditional");
+  assert.ok(getNormativeRules({ role: "unknown" }).length >= NORMATIVE_RULES.length);
+});
+
 test("unknown rule identifiers are not silently fabricated", () => {
   assert.equal(getNormativeRule("not-a-real-rule"), null);
 });
