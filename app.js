@@ -2192,6 +2192,204 @@ function bindAssessment() {
     form.elements[key].onchange = () => { resultBox.replaceChildren(); notice.textContent = ""; };
   }
   if (system?.assessment) showResult();
+  bindNormativeAssessment(system, form, readonly);
+}
+
+function bindNormativeAssessment(system, form, readonly) {
+  const startButton = $("startNormativeGuided");
+  const flow = $("normativeEngineFlow");
+  const notice = $("normativeEngineNotice");
+  if (!startButton || !flow || !notice) return;
+
+  const canRead = Boolean(managed && current?.id && system && !dirty);
+  const canWrite = Boolean(canRead && !readonly);
+  const orgPath = current?.id ? "orgs/" + current.id + "/normative-assessments" : "";
+  let record = null;
+  let busy = false;
+  let loadFailed = false;
+
+  const statusLabels = {
+    applicable: "Applicabile sulla base dei dati dichiarati",
+    not_applicable: "Non applicabile sulla base dei dati dichiarati",
+    not_yet_applicable: "Decorrenza futura",
+    needs_information: "Informazioni mancanti",
+    conditional: "Condizionato",
+    review_required: "Revisione umana necessaria",
+    deadline_passed: "Termine transitorio scaduto",
+  };
+
+  function optionButton(key, value, label) {
+    return '<button type="button" class="secondary normative-engine-answer" data-engine-answer data-engine-key="' +
+      esc(key) + '" data-engine-value="' + esc(value) + '"' + (busy ? " disabled" : "") + '>' +
+      esc(label) + "</button>";
+  }
+
+  function renderQuestion(question) {
+    let choices;
+    if (question.key === "role") {
+      choices = [
+        ["provider", "Fornitore (provider)"],
+        ["deployer", "Utilizzatore (deployer)"],
+        ["both", "Entrambi i ruoli"],
+      ];
+    } else if (question.key === "scenario") {
+      choices = [
+        ["annex1", "Allegato I · prodotti e componenti di sicurezza"],
+        ["annex3", "Allegato III · specifiche finalità d'uso"],
+        ["other", "Altro · nessuno dei due allegati"],
+      ];
+    } else if (question.key === "companySize") {
+      choices = [
+        ["sme", "PMI"],
+        ["startup", "Start-up"],
+        ["smc", "Small mid-cap"],
+        ["other", "Altra dimensione"],
+      ];
+    } else {
+      choices = [["true", "Sì"], ["false", "No"]];
+    }
+    const actions = canWrite
+      ? '<div class="normative-engine-options" role="group" aria-label="Rispondi alla domanda">' +
+        choices.map(([value, label]) => optionButton(question.key, value, label)).join("") +
+        "</div>"
+      : '<p class="muted">La valutazione è in sola lettura. Un owner o editor può registrare la risposta successiva.</p>';
+    return '<div class="normative-engine-question"><p class="eyebrow">PROSSIMA INFORMAZIONE</p><h3>' +
+      esc(question.prompt) + "</h3>" + actions +
+      '<p class="muted">Viene mostrata una sola domanda per volta. Ogni risposta crea una nuova versione tracciabile.</p></div>';
+  }
+
+  function renderSummary(result) {
+    const evaluations = Array.isArray(result.evaluations) ? result.evaluations : [];
+    const items = evaluations.map(item => {
+      const sourcesHtml = (item.sourceIds || []).map(sourceId => {
+        const source = NORMATIVE_SOURCE_BY_ID[sourceId];
+        return source?.url
+          ? '<a href="' + esc(source.url) + '" target="_blank" rel="noopener noreferrer">' + esc(source.title) + "</a>"
+          : "";
+      }).filter(Boolean).join(" · ");
+      return '<article class="normative-engine-result"><div class="normative-engine-result-head"><strong>' +
+        esc(item.title) + '</strong><span>' + esc(statusLabels[item.status] || item.status) +
+        "</span></div><p>" + esc(item.reason) + "</p>" +
+        ((item.provisions || []).length ? '<p class="muted normative-engine-provisions">' + esc(item.provisions.join(" · ")) + "</p>" : "") +
+        (sourcesHtml ? '<div class="normative-engine-sources">' + sourcesHtml + "</div>" : "") +
+        "</article>";
+    }).join("");
+    return '<div class="normative-engine-summary"><h3>Esiti dello screening</h3><p class="muted">Versione registro ' +
+      esc(record.registryVersion) + " · motore " + esc(record.engineVersion) +
+      " · revisione " + esc(result.evaluatedAt) + " · valutazione " + esc(record.reviewStatus) +
+      "</p>" + items + '<p class="normative-engine-disclaimer">' + esc(result.note) +
+      " Le dichiarazioni non sono evidenze verificate e gli esiti non sono ancora approvati da un revisore umano.</p></div>";
+  }
+
+  function renderPanel() {
+    startButton.disabled = !canWrite || busy || loadFailed;
+    if (!record) {
+      startButton.hidden = !canWrite;
+      startButton.textContent = "Avvia valutazione normativa guidata";
+      flow.innerHTML = canRead
+        ? '<p class="muted">Non esiste ancora una valutazione per questo sistema. Avvia il percorso per procedere una domanda alla volta.</p>'
+        : "";
+      return;
+    }
+    const question = record.result?.nextQuestion;
+    startButton.hidden = !canWrite || Boolean(question);
+    startButton.textContent = "Avvia una nuova valutazione";
+    const meta = '<p class="normative-engine-meta">Versione ' + esc(record.version) +
+      " · registro " + esc(record.registryVersion) +
+      " · motore " + esc(record.engineVersion) +
+      " · stato " + esc(record.reviewStatus) + "</p>";
+    flow.innerHTML = meta + (question ? renderQuestion(question) : renderSummary(record.result));
+    flow.querySelectorAll("[data-engine-answer]").forEach(button => {
+      button.addEventListener("click", () => answer(button.dataset.engineKey, button.dataset.engineValue));
+    });
+  }
+
+  async function loadExisting() {
+    if (!canRead) {
+      if (!managed) notice.textContent = "La valutazione normativa persistente richiede un workspace con account.";
+      else if (!system) notice.textContent = "Seleziona un sistema del Registro IA per collegare la valutazione.";
+      else if (dirty) notice.textContent = "Salva prima le modifiche al workspace.";
+      else if (readonly) notice.textContent = "Modalità sola lettura.";
+      renderPanel();
+      return;
+    }
+    notice.textContent = "Verifico se esiste una valutazione da riprendere…";
+    try {
+      const list = await api(orgPath + "?systemId=" + encodeURIComponent(system.id));
+      const existing = list.find(item => item.reviewStatus === "unreviewed");
+      if (existing) {
+        record = await api(orgPath + "/" + existing.id);
+        notice.textContent = "Valutazione esistente ripristinata. Puoi continuare dal punto in cui era stata interrotta.";
+      } else {
+        notice.textContent = "Nessuna valutazione salvata per questo sistema.";
+      }
+    } catch (error) {
+      loadFailed = true;
+      notice.textContent = error.message || "Impossibile caricare la valutazione normativa.";
+    }
+    renderPanel();
+  }
+
+  startButton.onclick = async () => {
+    if (!canWrite || busy || loadFailed) return;
+    busy = true;
+    renderPanel();
+    try {
+      const selectedRole = form.elements.role.value;
+      const selectedScenario = form.elements.scenario.value;
+      const role = ["provider", "deployer"].includes(selectedRole) ? selectedRole : "unknown";
+      const scenario = ["annex1", "annex3"].includes(selectedScenario) ? selectedScenario : "unknown";
+      const created = await api(orgPath, "POST", {
+        role,
+        scenario,
+        facts: {},
+        systemId: system.id,
+      });
+      record = { ...created, facts: {} };
+      notice.textContent = "Valutazione avviata. Le risposte saranno salvate progressivamente.";
+    } catch (error) {
+      notice.textContent = error.message || "Impossibile avviare la valutazione.";
+    } finally {
+      busy = false;
+      renderPanel();
+    }
+  };
+
+  async function answer(key, rawValue) {
+    if (!canWrite || busy || !record) return;
+    const value = ["role", "scenario", "companySize"].includes(key)
+      ? rawValue
+      : rawValue === "true";
+    const facts = { ...(record.facts || {}) };
+    const patch = { expectedVersion: record.version, facts };
+    if (key === "role") patch.role = value;
+    else if (key === "scenario") patch.scenario = value;
+    else facts[key] = value;
+
+    busy = true;
+    renderPanel();
+    try {
+      const updated = await api(orgPath + "/" + record.id, "PATCH", patch);
+      record = { ...record, ...updated, facts };
+      notice.textContent = "Risposta salvata nella versione " + updated.version + ".";
+    } catch (error) {
+      if (error.status === 409) {
+        try {
+          record = await api(orgPath + "/" + record.id);
+          notice.textContent = "La valutazione era stata aggiornata da un altro utente. Ho caricato l'ultima versione.";
+        } catch (reloadError) {
+          notice.textContent = reloadError.message || error.message;
+        }
+      } else {
+        notice.textContent = error.message || "Impossibile salvare la risposta.";
+      }
+    } finally {
+      busy = false;
+      renderPanel();
+    }
+  }
+
+  loadExisting();
 }
 
 
