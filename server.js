@@ -13,6 +13,7 @@ import { promisify } from "node:util";
 import { sources, validComplianceData } from "./risk.js";
 import { createAccountService } from "./account-service.js";
 import { createAuditService } from "./audit-service.js";
+import { evaluateNormativeRules } from "./normative-engine.js";
 
 const derive = promisify(scrypt);
 const port = Number(process.env.PORT || 8000);
@@ -40,6 +41,21 @@ db.exec(`
     role TEXT NOT NULL CHECK(role IN ('owner','editor','viewer')),
     PRIMARY KEY (org_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS normative_assessments (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    registry_version TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('provider','deployer','both','unknown')),
+    scenario TEXT NOT NULL CHECK(scenario IN ('annex1','annex3','other','unknown')),
+    facts_json TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'unreviewed' CHECK(review_status IN ('unreviewed','reviewed'))
+  );
+  CREATE INDEX IF NOT EXISTS normative_assessments_org_created
+    ON normative_assessments(org_id, created_at DESC);
+
 `);
 
 const files = new Map(
@@ -325,16 +341,120 @@ const server = createServer(async (req, res) => {
     }
 
     const match =
-      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations|audit))?$/.exec(
+      /^\/api\/orgs\/([a-f0-9-]{36})(?:\/(members|copilot|document|invitations|audit|normative-assessments)(?:\/([a-f0-9-]{36}))?)?$/.exec(
         url,
       );
     if (!match) throw error(404, "Funzione non trovata.");
-    const [, id, section] = match;
+    const [, id, section, assessmentId] = match;
     const member = db.prepare(
       "SELECT role FROM memberships WHERE org_id = ? AND user_id = ?",
     );
     const role = member.get(id, account.id)?.role;
     if (!role) throw error(404, "Organizzazione non trovata.");
+    if (section === "normative-assessments") {
+      if (method === "POST" && !assessmentId) {
+        if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
+        limit("normative-assessment:" + id + ":" + account.id, 30, 600_000);
+        const value = await body(req, 16 * 1024);
+        const allowedRoles = ["provider", "deployer", "both", "unknown"];
+        const allowedScenarios = ["annex1", "annex3", "other", "unknown"];
+        if (!allowedRoles.includes(value.role) || !allowedScenarios.includes(value.scenario))
+          throw error(400, "Ruolo o scenario non valido.");
+        const facts = value.facts === undefined ? {} : value.facts;
+        if (!facts || typeof facts !== "object" || Array.isArray(facts))
+          throw error(400, "I fatti dichiarati devono essere un oggetto.");
+        const booleanFacts = new Set([
+          "generatesOrManipulatesRelevantMaterial","intendedPurposeProhibited",
+          "reasonablyForeseeableReproducible","adequateSafeguards","deployerUseProhibited",
+          "usesSpecialCategoryDataForBias","biasLikelyHarm","highRiskClassificationValidated",
+          "strictlyNecessary","alternativeDataIneffective","safeguardsInPlace",
+          "generatesSyntheticContent","placedOnMarketBefore2026_08_02","safetyComponent",
+          "publicAuthorityOrPublicService","annex3Point2","annex3Point5bOr5c",
+          "officialSimplifiedFormAvailable",
+        ]);
+        const allowedFactKeys = new Set([...booleanFacts, "companySize"]);
+        const cleanFacts = {};
+        for (const [key, fact] of Object.entries(facts)) {
+          if (!allowedFactKeys.has(key)) throw error(400, "Campo non previsto nei fatti dichiarati: " + key);
+          if (key === "companySize") {
+            if (!["sme", "startup", "smc", "other", null].includes(fact))
+              throw error(400, "Dimensione aziendale non valida.");
+          } else if (fact !== true && fact !== false && fact !== null) {
+            throw error(400, "I fatti booleani devono essere true, false o null.");
+          }
+          cleanFacts[key] = fact;
+        }
+        const evaluation = evaluateNormativeRules({ role: value.role, scenario: value.scenario, facts: cleanFacts });
+        const newAssessmentId = randomUUID();
+        const createdAt = Date.now();
+        transaction(() => {
+          db.prepare("INSERT INTO normative_assessments (id, org_id, created_by, created_at, registry_version, role, scenario, facts_json, result_json, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unreviewed')").run(
+            newAssessmentId, id, account.id, createdAt, evaluation.registryVersion,
+            value.role, value.scenario, JSON.stringify(cleanFacts), JSON.stringify(evaluation)
+          );
+          audit.append({
+            orgId: id,
+            actorId: account.id,
+            action: "normative.assessment.created",
+            entityType: "normative_assessment",
+            entityId: newAssessmentId,
+            metadata: {
+              registryVersion: evaluation.registryVersion,
+              role: value.role,
+              scenario: value.scenario,
+              statusCounts: evaluation.counts,
+            },
+          });
+        });
+        return json(res, {
+          id: newAssessmentId,
+          createdAt,
+          createdBy: account.id,
+          registryVersion: evaluation.registryVersion,
+          role: value.role,
+          scenario: value.scenario,
+          reviewStatus: "unreviewed",
+          result: evaluation,
+        }, 201);
+      }
+      if (method === "GET" && !assessmentId) {
+        const rawLimit = requestUrl.searchParams.get("limit");
+        const requestedLimit = rawLimit === null ? 50 : Number(rawLimit);
+        const safeLimit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 50;
+        const rows = db.prepare("SELECT id, created_by, created_at, registry_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? ORDER BY created_at DESC, id DESC LIMIT ?").all(id, safeLimit);
+        return json(res, rows.map(row => {
+          const result = JSON.parse(row.result_json);
+          return {
+            id: row.id,
+            createdBy: row.created_by,
+            createdAt: row.created_at,
+            registryVersion: row.registry_version,
+            role: row.role,
+            scenario: row.scenario,
+            reviewStatus: row.review_status,
+            counts: result.counts,
+            nextQuestion: result.nextQuestion,
+            statuses: result.evaluations.map(item => ({ ruleId: item.ruleId, status: item.status })),
+          };
+        }));
+      }
+      if (method === "GET" && assessmentId) {
+        const row = db.prepare("SELECT id, created_by, created_at, registry_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
+        if (!row) throw error(404, "Valutazione normativa non trovata.");
+        return json(res, {
+          id: row.id,
+          createdBy: row.created_by,
+          createdAt: row.created_at,
+          registryVersion: row.registry_version,
+          role: row.role,
+          scenario: row.scenario,
+          facts: JSON.parse(row.facts_json),
+          result: JSON.parse(row.result_json),
+          reviewStatus: row.review_status,
+        });
+      }
+      throw error(405, "Metodo non consentito.");
+    }
     if (section === "invitations") return await accounts.invitationsRoute(req,res,id,account);
     if (section === "audit" && method === "GET") {
       if (role !== "owner") throw error(403, "Solo il titolare può consultare il registro audit.");
