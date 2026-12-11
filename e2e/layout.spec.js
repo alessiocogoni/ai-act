@@ -1,7 +1,9 @@
 import {test,expect} from "@playwright/test";
+import { seedJourneyOrganization } from "./journey-fixture.js";
 test("focused layout keeps journey, advisor and optional details accessible",async({page})=>{
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.route("**/api/status",route=>route.fulfill({json:{available:false,accountEnabled:false}}));
+  await seedJourneyOrganization(page);
   await page.goto("/");
   await page.locator(".org-picker-trigger").click();
   await page.locator(".org-picker-menu").getByRole("button",{name:/Orienta Srl/}).click();
