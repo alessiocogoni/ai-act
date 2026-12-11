@@ -44,8 +44,11 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS normative_assessments (
     id TEXT PRIMARY KEY,
     org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    system_id TEXT,
     created_by TEXT NOT NULL,
     created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
     registry_version TEXT NOT NULL,
     role TEXT NOT NULL CHECK(role IN ('provider','deployer','both','unknown')),
     scenario TEXT NOT NULL CHECK(scenario IN ('annex1','annex3','other','unknown')),
@@ -55,8 +58,29 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS normative_assessments_org_created
     ON normative_assessments(org_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS normative_assessments_org_system
+    ON normative_assessments(org_id, system_id, updated_at DESC);
+  CREATE TABLE IF NOT EXISTS normative_assessment_versions (
+    assessment_id TEXT NOT NULL REFERENCES normative_assessments(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    actor_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    registry_version TEXT NOT NULL,
+    role TEXT NOT NULL,
+    scenario TEXT NOT NULL,
+    facts_json TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    PRIMARY KEY (assessment_id, version)
+  );
 
 `);
+
+const assessmentColumns = new Set(db.prepare("PRAGMA table_info(normative_assessments)").all().map(row => row.name));
+if (!assessmentColumns.has("system_id")) db.exec("ALTER TABLE normative_assessments ADD COLUMN system_id TEXT");
+if (!assessmentColumns.has("updated_at")) db.exec("ALTER TABLE normative_assessments ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
+if (!assessmentColumns.has("version")) db.exec("ALTER TABLE normative_assessments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+db.prepare("UPDATE normative_assessments SET updated_at = created_at WHERE updated_at = 0").run();
+db.prepare("INSERT OR IGNORE INTO normative_assessment_versions (assessment_id, version, actor_id, created_at, registry_version, role, scenario, facts_json, result_json) SELECT id, 1, created_by, created_at, registry_version, role, scenario, facts_json, result_json FROM normative_assessments").run();
 
 const files = new Map(
   [
