@@ -279,6 +279,7 @@ export function getNormativeRule(id) {
 export function getRuleTemporalStatus(rule, asOf = NORMATIVE_REGISTRY_REVIEWED_AT) {
   if (rule.appliesFrom && asOf < rule.appliesFrom) return "not_yet_applicable";
   if (rule.deadline && asOf > rule.deadline) return "deadline_passed";
+  if (rule.deadline && asOf <= rule.deadline) return "applicable";
   if (rule.state === "implementation_pending") return "implementation_pending";
   if (rule.state === "future_application") return "applicable";
   return rule.state || "unknown";
