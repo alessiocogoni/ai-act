@@ -126,7 +126,7 @@ function extractVisuraData(rawText) {
   const rawDate = lineValue(text, labelAliases.registrationDate, 40) ||
     firstMatch(text, [/(?:Data\s+iscrizione|Data\s+di\s+iscrizione|Iscritta\s+al\s+Registro\s+Imprese|Data\s+costituzione|Data\s+di\s+costituzione|Costituita\s+il)\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i]);
   values.registrationDate = normalizeDate(rawDate);
-  values.address = lineValue(text, labelAliases.address, 220) ||
+  values.address = values.address || lineValue(text, labelAliases.address, 220) ||
     firstMatch(text, [/((?:VIA|VIALE|PIAZZA|CORSO|STRADA|LARGO|VICOLO|LOCALIT[ÀA])\s+[^\n]{5,130})/i]);
   const addressTail = values.address || "";
   values.postalCode = firstMatch(addressTail, [/\b([0-9]{5})\b/]) ||
