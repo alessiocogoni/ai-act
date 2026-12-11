@@ -299,51 +299,55 @@ function evaluateSafetyComponent(role, scenario, facts, asOf) {
   }
 
   const systemProduct = bool(facts.systemItselfIsRegulatedProduct);
-  if (systemProduct === null) {
+  const safety = bool(facts.safetyComponent);
+  const failure = bool(facts.failureEndangersHealthSafety);
+  const solelyNonSafety = bool(facts.solelyNonSafetyUse);
+  const basis = {
+    role,
+    scenario,
+    systemItselfIsRegulatedProduct: systemProduct,
+    safetyComponent: safety,
+    solelyNonSafetyUse: solelyNonSafety,
+    failureEndangersHealthSafety: failure,
+  };
+  const baseCandidate = systemProduct === true || safety === true;
+  let conditionA = false;
+
+  if (failure === true) {
+    // Article 6(1b): a failure that endangers health and safety overrides
+    // the non-safety-use exclusion in Article 6(1a).
+    conditionA = true;
+  } else if (baseCandidate) {
+    if (solelyNonSafety === false) conditionA = true;
+    else if (solelyNonSafety === true && failure === false) conditionA = false;
+    else if (solelyNonSafety === true && failure === null) {
+      return result("high-risk-safety-component-definition", "needs_information", "L'uso è stato dichiarato esclusivamente non legato alla sicurezza; verificare se il guasto o malfunzionamento metterebbe comunque in pericolo salute o sicurezza ai sensi dell'art. 6(1b).", {
+        missingFacts: ["failureEndangersHealthSafety"], basis, asOf,
+      });
+    } else {
+      return result("high-risk-safety-component-definition", "needs_information", "Verificare se il sistema è destinato esclusivamente a usi non legati alla sicurezza ai sensi dell'art. 6(1a).", {
+        missingFacts: ["solelyNonSafetyUse"], basis, asOf,
+      });
+    }
+  } else if (systemProduct === false && safety === false) {
+    if (failure === false) conditionA = false;
+    else {
+      return result("high-risk-safety-component-definition", "needs_information", "Verificare se il guasto o malfunzionamento del sistema metterebbe in pericolo salute o sicurezza ai sensi dell'art. 6(1b).", {
+        missingFacts: ["failureEndangersHealthSafety"], basis, asOf,
+      });
+    }
+  } else if (systemProduct === null) {
     return result("high-risk-safety-component-definition", "needs_information", "Chiarire se il sistema IA è esso stesso un prodotto disciplinato da una normativa UE di armonizzazione dell'allegato I.", {
-      missingFacts: ["systemItselfIsRegulatedProduct"], basis: { role, scenario }, asOf,
+      missingFacts: ["systemItselfIsRegulatedProduct"], basis, asOf,
+    });
+  } else {
+    return result("high-risk-safety-component-definition", "needs_information", "Chiarire se il sistema è destinato a essere usato come componente di sicurezza di un prodotto.", {
+      missingFacts: ["safetyComponent"], basis, asOf,
     });
   }
 
-  let conditionA = systemProduct === true;
-  const basis = { role, scenario, systemItselfIsRegulatedProduct: systemProduct };
   if (!conditionA) {
-    const safety = bool(facts.safetyComponent);
-    const failure = bool(facts.failureEndangersHealthSafety);
-    const solelyNonSafety = bool(facts.solelyNonSafetyUse);
-    if (failure === true) {
-      conditionA = true;
-    } else if (safety === true) {
-      if (solelyNonSafety === false) conditionA = true;
-      else if (solelyNonSafety === true && failure === false) conditionA = false;
-      else if (solelyNonSafety === true && failure === null) {
-        return result("high-risk-safety-component-definition", "needs_information", "La funzione sembra non legata alla sicurezza; verificare se il suo guasto o malfunzionamento metterebbe comunque in pericolo salute o sicurezza ai sensi dell'art. 6(1b).", {
-          missingFacts: ["failureEndangersHealthSafety"], basis: { ...basis, safetyComponent: safety, solelyNonSafetyUse: solelyNonSafety }, asOf,
-        });
-      } else {
-        return result("high-risk-safety-component-definition", "needs_information", "Chiarire se l'uso del sistema è esclusivamente non legato alla sicurezza ai sensi dell'art. 6(1a).", {
-          missingFacts: ["solelyNonSafetyUse"], basis: { ...basis, safetyComponent: safety, failureEndangersHealthSafety: failure }, asOf,
-        });
-      }
-    } else if (safety === false) {
-      if (failure === false) conditionA = false;
-      else if (failure === null) {
-        return result("high-risk-safety-component-definition", "needs_information", "Anche se non è stato dichiarato un ruolo di componente di sicurezza, occorre verificare se un guasto o malfunzionamento metterebbe in pericolo salute o sicurezza ai sensi dell'art. 6(1b).", {
-          missingFacts: ["failureEndangersHealthSafety"], basis: { ...basis, safetyComponent: false }, asOf,
-        });
-      }
-    } else {
-      return result("high-risk-safety-component-definition", "needs_information", "Chiarire se il sistema è destinato a essere usato come componente di sicurezza di un prodotto.", {
-        missingFacts: ["safetyComponent"], basis, asOf,
-      });
-    }
-    basis.safetyComponent = safety;
-    basis.solelyNonSafetyUse = safety === true ? solelyNonSafety : null;
-    basis.failureEndangersHealthSafety = failure;
-  }
-
-  if (!conditionA) {
-    return result("high-risk-safety-component-definition", "not_applicable", "Non risultano soddisfatte le condizioni relative al prodotto stesso o alla funzione di sicurezza previste dall'art. 6(1)(a), tenuto conto delle esclusioni e della regola dell'art. 6(1b).", {
+    return result("high-risk-safety-component-definition", "not_applicable", "Non risultano soddisfatte le condizioni relative al prodotto stesso o alla funzione di sicurezza previste dall'art. 6(1)(a), tenuto conto dell'esclusione dell'art. 6(1a) e della regola dell'art. 6(1b).", {
       basis: { ...basis, conditionA: false }, asOf,
     });
   }
