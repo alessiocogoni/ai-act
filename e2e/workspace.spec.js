@@ -170,6 +170,8 @@ test("registration UI, email verification, account menu and server organization 
       generatesOrManipulatesRelevantMaterial:false,
       usesSpecialCategoryDataForBias:false,
       safetyComponent:false,
+      systemItselfIsRegulatedProduct:false,
+      failureEndangersHealthSafety:false,
       generatesSyntheticContent:false,
       companySize:"other",
     }
@@ -299,7 +301,7 @@ test("registration UI, email verification, account menu and server organization 
     expect((await other.get("/api/orgs/"+id+"/normative-assessments")).status()).toBe(200);
     expect((await other.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).status()).toBe(200);
     expect((await other.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{expectedVersion:2,facts:{safetyComponent:false}}})).status()).toBe(403);
-    expect((await other.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{assessmentVersion:3,outcome:"reviewed",note:"Tentativo di revisione da viewer."}})).status()).toBe(403);
+    expect((await other.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{assessmentVersion:2,outcome:"reviewed",note:"Tentativo di revisione da viewer."}})).status()).toBe(403);
     expect((await other.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{role:"provider",scenario:"other",facts:{}}})).status()).toBe(403);
     const updatedAudit=await (await page.request.get("/api/orgs/"+id+"/audit?limit=100")).json();
     expect(updatedAudit.integrity.valid).toBe(true);
