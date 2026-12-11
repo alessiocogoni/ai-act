@@ -154,7 +154,7 @@ test("registration UI, email verification, account menu and server organization 
   }});
   expect(assessmentResponse.status()).toBe(201);
   const assessment=await assessmentResponse.json();
-  expect(assessment.registryVersion).toBe("2026-12-11.1");
+  expect(assessment.registryVersion).toBe("2026-12-11.2");
   expect(assessment.engineVersion).toBe("1.0.0");
   expect(assessment.result.engineVersion).toBe("1.0.0");
   expect(assessment.version).toBe(1);
@@ -194,7 +194,7 @@ test("registration UI, email verification, account menu and server organization 
   const assessmentDetail=await (await page.request.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).json();
   expect(assessmentDetail.version).toBe(2);
   expect(assessmentDetail.facts.generatesOrManipulatesRelevantMaterial).toBe(false);
-  expect(assessmentDetail.result.registryVersion).toBe("2026-12-11.1");
+  expect(assessmentDetail.result.registryVersion).toBe("2026-12-11.2");
   expect(assessmentDetail.engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions[0].engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
