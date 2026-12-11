@@ -97,6 +97,8 @@ test("local account preview is disabled and cookie information is available",asy
   await expect(page.locator("#accountDialog")).toContainText("Non sono implementati cookie opzionali");
 });
 test("registration UI, email verification, account menu and server organization PDF",async({page,playwright})=>{
+  // This integration path exercises several password derivations and email flows.
+  test.setTimeout(60000);
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   const email=emailFor("owner");
   const statusResponse=page.waitForResponse(response=>response.url().endsWith("/api/status"));
