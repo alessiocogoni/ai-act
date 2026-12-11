@@ -1,4 +1,4 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=compliance-pdf-20261203";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
@@ -2122,7 +2122,7 @@ function bindAssessment() {
   const renderResult = (result, previous = {}, showSave = false) => {
     const checks = assessmentChecks(form.elements.scenario.value, form.elements.role.value, form.elements.transparency.checked);
     resultBox.innerHTML = `<h2>${esc(result.title)}</h2><ul>${result.next.map(value => `<li>${esc(value)}</li>`).join("")}</ul>
-      <p class="muted">Esito orientativo. Fonti verificate il ${esc(result.checked)}.</p>
+      <p class="muted">Esito orientativo. Fonti verificate il ${esc(result.checked)} · registro ${esc(result.registryVersion)}.</p>
       <fieldset><legend>Verifiche ed evidenze</legend>${checks.map(check => {
         const evidence = previous[check.id];
         return `<div class="evidence-row">
@@ -2150,7 +2150,7 @@ function bindAssessment() {
         transparency: form.elements.transparency.checked, title: result.title,
         owner: form.elements.owner.value.trim(), review: form.elements.review.value,
         reason: form.elements.reason.value.trim(), date: new Date().toISOString(),
-        sourceDate: result.checked,
+        sourceDate: result.checked, registryVersion: result.registryVersion,
         evidence: Object.fromEntries(checks.map(check => [check.id, {
           label: check.label, done: form.elements["done-" + check.id].checked,
           reference: form.elements["evidence-" + check.id].value.trim()
@@ -2764,7 +2764,7 @@ $("chatForm").onsubmit = async (event) => {
       go(reply.page);
     }));
     references(reply.references);
-    if (reply.reviewed) { const note = document.createElement("small"); note.className = "muted"; note.textContent = "Riferimenti della guida · revisione 27/11/2026"; messages.append(note); }
+    if (reply.reviewed) { const note = document.createElement("small"); note.className = "muted"; note.textContent = "Riferimenti della guida · revisione " + reply.reviewed.split("-").reverse().join("/") + " · registro " + reply.registryVersion; messages.append(note); }
     if (reply.suggestions?.length) {
       const options = document.createElement("div");
       options.className = "guide-suggestions";
