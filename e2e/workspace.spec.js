@@ -126,6 +126,7 @@ test("registration UI, email verification, account menu and server organization 
   await selectOrg(page,/Organizzazione privata/);
   await navigate(page,"profile");
   await page.locator('#profileform [name="sector"]').fill("Servizi");
+  await page.locator('#profileform [name="contact"]').fill("Responsabile test");
   await page.locator('#profileform [name="legalForm"]').fill("Società a responsabilità limitata");
   await page.locator('#profileform [name="ateco"]').fill("62.01.00");
   await page.locator('#profileform [name="visura"]').setInputFiles({name:"visura.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\n%%EOF")});
@@ -213,6 +214,9 @@ test("registration UI, email verification, account menu and server organization 
   await page.locator('#assessment [name="system"]').selectOption({label:"Assistente test"});
   await page.locator('#assessment [name="role"]').selectOption("provider");
   await page.locator('#assessment [name="scenario"]').selectOption("annex3");
+  await page.locator("#assessment button[type=submit]").click();
+  await page.getByRole("button",{name:"Salva modifiche sul server"}).click();
+  await expect(page.locator("#accountStatus")).toContainText("Salvataggio completato.");
   await expect(page.locator("#startNormativeGuided")).toBeEnabled();
   await expect(page.locator("#normativeEngineNotice")).toContainText("Nessuna valutazione salvata");
   await page.locator("#startNormativeGuided").click();
