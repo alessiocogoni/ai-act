@@ -200,6 +200,7 @@ test("registration UI, email verification, account menu and server organization 
     expect(updatedAudit.integrity.valid).toBe(true);
     expect(updatedAudit.events.map(event=>event.action)).toContain("invitation.created");
     expect(updatedAudit.events.map(event=>event.action)).toContain("membership.invitation_accepted");
+    expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.created");
     const workspace=await(await other.get("/api/orgs/"+id)).json();
     expect(workspace.role).toBe("viewer");
     expect(workspace.visuraData).toBeUndefined();
