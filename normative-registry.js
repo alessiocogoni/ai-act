@@ -276,7 +276,7 @@ export function getNormativeRule(id) {
   return NORMATIVE_RULES.find(rule => rule.id === id) || null;
 }
 
-export function getRuleTemporalStatus(rule, asOf = NORMATIVE_REGISTRY_REVIEWED_AT) {
+export function getRuleTemporalStatus(rule, asOf = new Date().toISOString().slice(0, 10)) {
   if (rule.appliesFrom && asOf < rule.appliesFrom) return "not_yet_applicable";
   if (rule.deadline && asOf > rule.deadline) return "deadline_passed";
   if (rule.deadline && asOf <= rule.deadline) return "applicable";
@@ -286,7 +286,7 @@ export function getRuleTemporalStatus(rule, asOf = NORMATIVE_REGISTRY_REVIEWED_A
   return rule.state || "unknown";
 }
 
-export function getNormativeRules({ role, asOf = NORMATIVE_REGISTRY_REVIEWED_AT } = {}) {
+export function getNormativeRules({ role, asOf = new Date().toISOString().slice(0, 10) } = {}) {
   return NORMATIVE_RULES
     .filter(rule => !role || role === "unknown" || rule.subjectRoles.includes(role))
     .map(rule => ({ ...rule, temporalStatus: getRuleTemporalStatus(rule, asOf) }));
