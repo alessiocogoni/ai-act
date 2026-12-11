@@ -498,6 +498,51 @@ const server = createServer(async (req, res) => {
           result: evaluation,
         }, 201);
       }
+
+      if (method === "POST" && assessmentId && subresource === "review") {
+        if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
+        limit("normative-review:" + id + ":" + account.id, 30, 600_000);
+        const value = await body(req, 8 * 1024);
+        const allowed = new Set(["assessmentVersion", "outcome", "note"]);
+        if (Object.keys(value).some(key => !allowed.has(key))) throw error(400, "La richiesta contiene campi non previsti.");
+        if (!Number.isInteger(value.assessmentVersion) || value.assessmentVersion < 1) throw error(400, "Versione della valutazione non valida.");
+        if (!["reviewed", "changes_requested"].includes(value.outcome)) throw error(400, "Esito della revisione non valido.");
+        if (typeof value.note !== "string" || value.note.trim().length < 10 || value.note.trim().length > 2000) throw error(400, "La nota di revisione deve contenere da 10 a 2000 caratteri.");
+        const row = db.prepare("SELECT id, version, registry_version, engine_version FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
+        if (!row) throw error(404, "Valutazione normativa non trovata.");
+        if (row.version !== value.assessmentVersion) throw error(409, "La valutazione è stata aggiornata. Ricarica la versione più recente.");
+        const reviewId = randomUUID();
+        const createdAt = Date.now();
+        const reviewStatus = value.outcome === "reviewed" ? "reviewed" : "unreviewed";
+        transaction(() => {
+          const updated = db.prepare("UPDATE normative_assessments SET review_status = ? WHERE org_id = ? AND id = ? AND version = ?").run(reviewStatus, id, assessmentId, value.assessmentVersion);
+          if (updated.changes !== 1) throw error(409, "La valutazione è stata aggiornata. Ricarica la versione più recente.");
+          db.prepare("INSERT INTO normative_assessment_reviews (id, org_id, assessment_id, assessment_version, reviewer_id, created_at, outcome, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(reviewId, id, assessmentId, value.assessmentVersion, account.id, createdAt, value.outcome, value.note.trim());
+          audit.append({
+            orgId: id,
+            actorId: account.id,
+            action: value.outcome === "reviewed" ? "normative.assessment.reviewed" : "normative.assessment.changes_requested",
+            entityType: "normative_assessment",
+            entityId: assessmentId,
+            metadata: {
+              assessmentVersion: value.assessmentVersion,
+              registryVersion: row.registry_version,
+              engineVersion: row.engine_version,
+              outcome: value.outcome,
+              noteLength: value.note.trim().length,
+            },
+          });
+        });
+        return json(res, {
+          id: reviewId,
+          assessmentId,
+          assessmentVersion: value.assessmentVersion,
+          reviewerId: account.id,
+          createdAt,
+          outcome: value.outcome,
+          reviewStatus,
+        }, 201);
+      }
       if (method === "PATCH" && assessmentId) {
         if (!["owner", "editor"].includes(role)) throw error(403, "Accesso in sola lettura.");
         limit("normative-assessment:" + id + ":" + account.id, 60, 600_000);
@@ -597,6 +642,7 @@ const server = createServer(async (req, res) => {
         const row = db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, facts_json, result_json, review_status FROM normative_assessments WHERE org_id = ? AND id = ?").get(id, assessmentId);
         if (!row) throw error(404, "Valutazione normativa non trovata.");
         const versions = db.prepare("SELECT version, actor_id, created_at, registry_version, engine_version, role, scenario, result_json FROM normative_assessment_versions WHERE assessment_id = ? ORDER BY version DESC").all(assessmentId);
+        const reviews = db.prepare("SELECT id, assessment_version, reviewer_id, created_at, outcome, note FROM normative_assessment_reviews WHERE org_id = ? AND assessment_id = ? ORDER BY created_at DESC, id DESC").all(id, assessmentId);
         return json(res, {
           id: row.id,
           systemId: row.system_id,
@@ -611,6 +657,7 @@ const server = createServer(async (req, res) => {
           facts: JSON.parse(row.facts_json),
           result: JSON.parse(row.result_json),
           reviewStatus: row.review_status,
+          reviews: reviews.map(review => ({ id: review.id, assessmentVersion: review.assessment_version, reviewerId: review.reviewer_id, createdAt: review.created_at, outcome: review.outcome, note: review.note })),
           versions: versions.map(version => ({
             version: version.version,
             actorId: version.actor_id,
