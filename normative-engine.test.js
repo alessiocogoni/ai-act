@@ -192,10 +192,21 @@ test("Article 6(1) requires both Annex I product conditions and respects paragra
   });
   assert.equal(rule(failureOverride).status, "review_required");
 
+  const productOnlyNonSafety = evaluateNormativeRules({
+    role: "provider", scenario: "annex1",
+    facts: {
+      systemItselfIsRegulatedProduct: true,
+      solelyNonSafetyUse: true,
+      failureEndangersHealthSafety: false,
+    },
+  });
+  assert.equal(rule(productOnlyNonSafety).status, "not_applicable");
+
   const onlyNonSafetyThirdParty = evaluateNormativeRules({
     role: "provider", scenario: "annex1",
     facts: {
       systemItselfIsRegulatedProduct: true,
+      solelyNonSafetyUse: false,
       annexIProductRegimeApplies: true,
       thirdPartyConformityAssessmentRequired: true,
       thirdPartyAssessmentOnlyNonSafetyRisks: true,
