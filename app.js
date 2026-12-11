@@ -2355,7 +2355,8 @@ async function renderAudit() {
   `;
   try {
     const result = await api("orgs/" + encodeURIComponent(current.id) + "/audit?limit=50");
-    const integrity = $("auditIntegrity");
+    const integrity = content.querySelector("#auditIntegrity");
+    if (!integrity || !content.contains(integrity)) return;
     integrity.textContent = result.integrity.valid
       ? "Integrità della catena verificata · " + result.integrity.eventsChecked + " eventi controllati."
       : "Attenzione: anomalia di integrità alla sequenza " + result.integrity.invalidSequence + ".";
@@ -2371,8 +2372,10 @@ async function renderAudit() {
       "invitation.revoked": "Invito revocato",
       "invitation.delivery_failed": "Invio invito non riuscito",
     };
+    const eventsBox = content.querySelector("#auditEvents");
+    if (!eventsBox) return;
     const events = Array.isArray(result.events) ? result.events : [];
-    $("auditEvents").innerHTML = events.length
+    eventsBox.innerHTML = events.length
       ? '<div class="scroll"><table><thead><tr><th>Data e ora</th><th>Operazione</th><th>Dettagli</th><th>Riferimento</th></tr></thead><tbody>' +
         events.map(event => {
           const metadata = event.metadata || {};
@@ -2394,8 +2397,10 @@ async function renderAudit() {
         '</tbody></table></div>'
       : '<p class="muted">Nessuna operazione registrata per questa organizzazione.</p>';
   } catch (error) {
-    $("auditIntegrity").textContent = error.message || "Registro attività non disponibile.";
-    $("auditEvents").replaceChildren();
+    const integrity = content.querySelector("#auditIntegrity");
+    const eventsBox = content.querySelector("#auditEvents");
+    if (integrity) integrity.textContent = error.message || "Registro attività non disponibile.";
+    if (eventsBox) eventsBox.replaceChildren();
   }
 }
 
