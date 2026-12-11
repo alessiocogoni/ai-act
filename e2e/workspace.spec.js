@@ -200,6 +200,44 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentDetail.engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions[0].engineVersion).toBe("1.0.0");
   expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
+
+  await navigate(page,"systems");
+  await page.locator("#add").click();
+  await page.locator('#fields [name="name"]').fill("Assistente test");
+  await page.locator('#fields [name="purpose"]').fill("Supporto alla redazione di bozze interne");
+  await page.locator("#editForm button[type=submit]").click();
+  await page.getByRole("button",{name:"Salva modifiche sul server"}).click();
+  await expect(page.locator("#accountStatus")).toContainText("Salvataggio completato.");
+
+  await navigate(page,"risk");
+  await page.locator('#assessment [name="system"]').selectOption({label:"Assistente test"});
+  await page.locator('#assessment [name="role"]').selectOption("provider");
+  await page.locator('#assessment [name="scenario"]').selectOption("annex3");
+  await expect(page.locator("#startNormativeGuided")).toBeEnabled();
+  await expect(page.locator("#normativeEngineNotice")).toContainText("Nessuna valutazione salvata");
+  await page.locator("#startNormativeGuided").click();
+  await expect(page.locator('[data-engine-key="generatesOrManipulatesRelevantMaterial"]')).toBeVisible();
+  await page.locator('[data-engine-key="generatesOrManipulatesRelevantMaterial"][data-engine-value="false"]').click();
+  await expect(page.locator('[data-engine-key="usesSpecialCategoryDataForBias"]')).toBeVisible();
+  await page.locator('[data-engine-key="usesSpecialCategoryDataForBias"][data-engine-value="false"]').click();
+  await expect(page.locator('[data-engine-key="safetyComponent"]')).toBeVisible();
+  await page.locator('[data-engine-key="safetyComponent"][data-engine-value="false"]').click();
+  await expect(page.locator('[data-engine-key="generatesSyntheticContent"]')).toBeVisible();
+  await page.locator('[data-engine-key="generatesSyntheticContent"][data-engine-value="false"]').click();
+  await expect(page.locator('[data-engine-key="companySize"]')).toBeVisible();
+  await page.locator('[data-engine-key="companySize"][data-engine-value="other"]').click();
+  await expect(page.locator("#normativeEngineFlow")).toContainText("Esiti dello screening");
+  await expect(page.locator("#normativeEngineFlow")).toContainText("Versione 6");
+  await expect(page.locator("#normativeEngineFlow")).toContainText("2026-12-11.2");
+  const systemId=await page.locator('#assessment [name="system"]').inputValue();
+  const systemAssessments=await(await page.request.get("/api/orgs/"+id+"/normative-assessments?systemId="+systemId)).json();
+  expect(systemAssessments).toHaveLength(1);
+  expect(systemAssessments[0].version).toBe(6);
+  const guidedAssessment=await(await page.request.get("/api/orgs/"+id+"/normative-assessments/"+systemAssessments[0].id)).json();
+  expect(guidedAssessment.systemId).toBe(systemId);
+  expect(guidedAssessment.versions).toHaveLength(6);
+  expect(guidedAssessment.result.nextQuestion).toBeNull();
+
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
   await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
