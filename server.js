@@ -51,6 +51,7 @@ const files = new Map(
     ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
     ["/account-ui.js", ["account-ui.js", "text/javascript; charset=utf-8"]],
     ["/risk.js", ["risk.js", "text/javascript; charset=utf-8"]],
+    ["/normative-registry.js", ["normative-registry.js", "text/javascript; charset=utf-8"]],
     ["/advisor.js", ["advisor.js", "text/javascript; charset=utf-8"]],
     ["/journey.js", ["journey.js", "text/javascript; charset=utf-8"]],
     ["/journey-access.js", ["journey-access.js", "text/javascript; charset=utf-8"]],
