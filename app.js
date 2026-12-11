@@ -1,4 +1,5 @@
 import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211";
+import { NORMATIVE_SOURCE_BY_ID } from "./normative-registry.js?v=normative-registry-20261211";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
@@ -2198,14 +2199,21 @@ function bindServerNormativeAssessment(system, form) {
     const evaluations = Array.isArray(result.evaluations) ? result.evaluations : [];
     const next = result.nextQuestion;
     const history = Array.isArray(active.versions) ? active.versions : [];
-    const rows = evaluations.map(item => `<details class="normative-rule">
-      <summary><span>${safe(item.title)}</span><span class="normative-status">${safe(statusLabels[item.status] || item.status)}</span></summary>
-      <p>${safe(item.reason)}</p>
-      <p class="field-help">Riferimenti: ${safe((item.provisions || []).join(", ") || "da verificare")} · Stato del dato: ${safe(item.evidenceStatus || "missing")}</p>
-      ${item.appliesFrom ? '<p class="field-help">Decorrenza: ' + safe(item.appliesFrom) + '</p>' : ""}
-      ${item.deadline ? '<p class="field-help">Termine: ' + safe(item.deadline) + '</p>' : ""}
-      ${item.requiresHumanReview ? '<p class="normative-review-note">Richiede revisione umana.</p>' : ""}
-    </details>`).join("");
+    const rows = evaluations.map(item => {
+      const sourceLinks = (item.sourceIds || []).map(id => NORMATIVE_SOURCE_BY_ID[id])
+        .filter(source => source && typeof source.url === "string" && source.url.startsWith("https://"))
+        .map(source => '<a href="' + safe(source.url) + '" target="_blank" rel="noopener noreferrer">' + safe(source.title) + '</a>')
+        .join(" · ");
+      return `<details class="normative-rule">
+        <summary><span>${safe(item.title)}</span><span class="normative-status">${safe(statusLabels[item.status] || item.status)}</span></summary>
+        <p>${safe(item.reason)}</p>
+        <p class="field-help">Disposizioni: ${safe((item.provisions || []).join(", ") || "da verificare")} · Stato del dato: ${safe(item.evidenceStatus || "missing")}</p>
+        ${sourceLinks ? '<p class="field-help">Fonti ufficiali: ' + sourceLinks + '</p>' : ""}
+        ${item.appliesFrom ? '<p class="field-help">Decorrenza: ' + safe(item.appliesFrom) + '</p>' : ""}
+        ${item.deadline ? '<p class="field-help">Termine: ' + safe(item.deadline) + '</p>' : ""}
+        ${item.requiresHumanReview ? '<p class="normative-review-note">Richiede revisione umana.</p>' : ""}
+      </details>`;
+    }).join("");
     panel.innerHTML = `<div class="normative-meta">
       <span>Versione ${safe(active.version)}</span><span>Registro ${safe(active.registryVersion)}</span><span>Motore ${safe(active.engineVersion)}</span><span>Valutata il ${safe(result.evaluatedAt || "")}</span>
     </div>
