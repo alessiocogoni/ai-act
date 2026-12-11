@@ -618,8 +618,8 @@ const server = createServer(async (req, res) => {
         const safeLimit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 50;
         const systemId = validateNormativeSystem(id, requestUrl.searchParams.get("systemId"));
         const rows = systemId
-          ? db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? AND system_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, systemId, safeLimit)
-          : db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?").all(id, safeLimit);
+          ? db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? AND system_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT ?").all(id, systemId, safeLimit)
+          : db.prepare("SELECT id, system_id, created_by, created_at, updated_at, version, registry_version, engine_version, role, scenario, review_status, result_json FROM normative_assessments WHERE org_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT ?").all(id, safeLimit);
         return json(res, rows.map(row => {
           const result = JSON.parse(row.result_json);
           return {
