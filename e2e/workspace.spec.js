@@ -270,6 +270,12 @@ test("registration UI, email verification, account menu and server organization 
   await page.getByRole("button",{name:"Salva risposta e continua"}).click();
   await expect(page.locator("#normativeServerContent")).toContainText("Versione 2");
   await expect(page.locator("#normativeServerContent")).toContainText("categorie particolari");
+  await page.reload();
+  await selectOrg(page,/Organizzazione privata/);
+  await navigate(page,"systems");
+  await page.locator('[data-assess="system-normative-ui"]').click();
+  await expect(page.locator("#normativeServerContent")).toContainText("Versione 2");
+  await expect(page.locator("#normativeServerContent")).toContainText("categorie particolari");
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
   await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
