@@ -37,3 +37,5 @@ Regole editoriali: distinguere obbligo, raccomandazione e bozza; indicare ruolo,
 - Art. 113: sezioni 1–3 del capo III per Allegato III dal 2 dicembre 2027 e Allegato I dal 2 agosto 2028; resta l'eccezione espressa dell'art. 6(5).
 - Art. 3(14) e 6(1a)-(1c): definizione aggiornata di componente di sicurezza; la mera integrazione in un prodotto regolamentato non basta.
 - Art. 11(1): prevista documentazione tecnica semplificata per PMI, start-up e small mid-cap tramite modello della Commissione, da non anticipare con modelli interni.
+
+- Art. 27 FRIA: verificare i deployer di sistemi dell'Allegato III, escluso il punto 2, che sono enti pubblici o soggetti privati che forniscono servizi pubblici; verificare inoltre i casi dell'Allegato III, punti 5(b) e 5(c). Non estendere automaticamente la FRIA ai sistemi dell'Allegato I. Il coordinamento con la DPIA non elimina automaticamente la FRIA.
