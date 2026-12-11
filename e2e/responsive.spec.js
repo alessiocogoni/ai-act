@@ -36,6 +36,8 @@ async function selectOverlay(page, trigger, option, below) {
 
 for(const [name,width,height] of sizes) {
   test("responsive: "+name, async ({page})=>{
+    // The full journey scenario needs more time on mobile and tablet CI viewports.
+    test.setTimeout(90000);
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
     await page.setViewportSize({width,height});
