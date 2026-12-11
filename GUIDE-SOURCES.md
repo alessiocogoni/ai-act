@@ -4,7 +4,7 @@ Revisione mirata: 11 dicembre 2026. Registro normativo: 2026-12-11.1. Fonti uffi
 
 ## Norme vincolanti e testi ufficiali
 
-- [AI Act – testo consolidato](https://eur-lex.europa.eu/eli/reg/2024/1689)
+- [AI Act – testo consolidato](https://eur-lex.europa.eu/eli/reg/2024/1689) (strumento di consultazione; per il valore giuridico fanno fede gli atti pubblicati nella GUUE e le modifiche successive)
 - [Regolamento UE 2026/1744](https://eur-lex.europa.eu/legal-content/it/TXT/?uri=oj%3AL_202601744)
 ## Orientamenti, FAQ e materiali non vincolanti
 
