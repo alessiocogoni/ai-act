@@ -82,6 +82,12 @@ test("future high-risk obligations become applicable on their effective date", (
   assert.equal(getRuleTemporalStatus(rule, "2028-08-02"), "applicable");
 });
 
+test("FRIA rule is limited to Annex III and has a future application date", () => {
+  const rule = getNormativeRule("fria-dpia-cross-reference");
+  assert.equal(rule.appliesFrom, "2027-12-02");
+  assert.match(rule.applicability, /punto 5\(b\) e 5\(c\)/);
+});
+
 test("conditional rules are not presented as universally applicable", () => {
   assert.equal(getRuleTemporalStatus(getNormativeRule("fria-dpia-cross-reference"), "2026-12-11"), "conditional");
   assert.equal(getRuleTemporalStatus(getNormativeRule("high-risk-simplified-documentation"), "2026-12-11"), "conditional");
