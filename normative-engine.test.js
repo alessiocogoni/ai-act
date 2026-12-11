@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateNormativeRules } from "./normative-engine.js";
+import { evaluateNormativeRules, NORMATIVE_ENGINE_VERSION } from "./normative-engine.js";
 
 const get = (result, id) => result.evaluations.find(item => item.ruleId === id);
 
@@ -10,6 +10,8 @@ test("unknown role and missing facts remain unresolved instead of assumed", () =
   assert.equal(get(result, "prohibited-non-consensual-material").status, "needs_information");
   assert.equal(result.nextQuestion.key, "role");
   assert.equal(result.legalConclusion, false);
+  assert.equal(result.engineVersion, NORMATIVE_ENGINE_VERSION);
+  assert.equal(result.engineVersion, "1.0.0");
 });
 
 test("AI literacy applies to provider and deployer roles", () => {
