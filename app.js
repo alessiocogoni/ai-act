@@ -1,5 +1,5 @@
-import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211";
-import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT } from "./normative-registry.js?v=normative-registry-20261211";
+import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211-2";
+import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT } from "./normative-registry.js?v=normative-registry-20261211-2";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
