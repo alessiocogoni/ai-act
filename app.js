@@ -2250,7 +2250,7 @@ function bindServerNormativeAssessment(system, form) {
       const note = reviewForm.elements.note.value;
       if (note.trim().length < 10) return;
       loading = true;
-      const submit = event.submitter;
+      const submit = event.submitter || reviewForm.querySelector('[type="submit"]');
       submit.disabled = true;
       try {
         await api(base + "/" + active.id + "/review", "POST", {
