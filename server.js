@@ -52,6 +52,7 @@ const files = new Map(
     ["/risk.js", ["risk.js", "text/javascript; charset=utf-8"]],
     ["/advisor.js", ["advisor.js", "text/javascript; charset=utf-8"]],
     ["/journey.js", ["journey.js", "text/javascript; charset=utf-8"]],
+    ["/visura.js", ["visura.js", "text/javascript; charset=utf-8"]],
     ["/dashboard.js", ["dashboard.js", "text/javascript; charset=utf-8"]],
     ["/workspace.css", ["workspace.css", "text/css; charset=utf-8"]],
   ].map(([url, [file, type]]) => [
@@ -147,7 +148,7 @@ function normalizeWorkspace(value, id) {
     }
   }
   const payload = { id, name: value.name.trim(), data: value.data };
-  for (const key of ["kind", "tax", "sector", "contact", "displayName", "vat", "fiscalCode", "address", "postalCode", "city", "province", "country", "phone", "email", "pec"]) {
+  for (const key of ["kind", "tax", "sector", "contact", "displayName", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "phone", "email", "pec"]) {
     if (typeof value[key] === "string") payload[key] = value[key].slice(0, 500);
   }
   if (value.logoData != null) {
@@ -157,6 +158,12 @@ function normalizeWorkspace(value, id) {
     const valid=m[1]==="png"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):m[1]==="jpeg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP";
     if (!valid || bytes.length>2*1024*1024) throw error(400,"Logo PNG, JPG o WEBP non valido.");
     payload.logoData=value.logoData;
+  }
+  if (value.visuraExtraction != null) {
+    const extraction = value.visuraExtraction;
+    const allowed = new Set(["name", "displayName", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "email", "pec"]);
+    if (!extraction || typeof extraction !== "object" || Array.isArray(extraction) || typeof extraction.extractedAt !== "string" || !Number.isFinite(Date.parse(extraction.extractedAt)) || !extraction.values || typeof extraction.values !== "object" || Array.isArray(extraction.values) || Object.entries(extraction.values).some(([key, item]) => !allowed.has(key) || typeof item !== "string" || item.length > 500)) throw error(400, "Metadati di estrazione visura non validi.");
+    payload.visuraExtraction = { status: "unverified", extractedAt: extraction.extractedAt, method: ["pdf-text-or-ocr", "pdf-text", "ocr"].includes(extraction.method) ? extraction.method : "pdf-text-or-ocr", pages: Number.isInteger(extraction.pages) ? Math.min(Math.max(extraction.pages, 1), 30) : 1, values: extraction.values };
   }
   let pdf = null;
   if (value.visuraData != null || value.visura) {

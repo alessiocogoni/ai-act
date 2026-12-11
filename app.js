@@ -3,6 +3,7 @@ import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, a
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
 import { journeyProgress } from "./journey.js?v=guided-20261203";
+import { readVisuraPdf } from "./visura.js?v=visura-20261210";
 import { dashboardSnapshot } from "./dashboard.js?v=executive-20261203";
 
 const $ = (id) => document.getElementById(id),
@@ -580,7 +581,7 @@ $("orgForm").onsubmit = (e) => {
   go("profile");
 };
 $("orgForm").elements.name.oninput = (e) => e.target.setCustomValidity("");
-const orgProfileFields = [["displayName","Nome visualizzato"],["vat","Partita IVA"],["fiscalCode","Codice fiscale"],["address","Indirizzo sede"],["postalCode","CAP"],["city","Città"],["province","Provincia"],["country","Paese"],["phone","Telefono"],["email","Email aziendale"],["pec","PEC"]];
+const orgProfileFields = [["displayName","Nome visualizzato"],["vat","Partita IVA"],["fiscalCode","Codice fiscale"],["legalForm","Forma giuridica"],["ateco","Codice ATECO"],["rea","Numero REA"],["registrationDate","Data iscrizione"],["incorporationDate","Data costituzione"],["address","Indirizzo sede"],["postalCode","CAP"],["city","Città"],["province","Provincia"],["country","Paese"],["phone","Telefono"],["email","Email aziendale"],["pec","PEC"]];
 function organizationIdentityHTML(org) {
   const logo = validLogoData(org.logoData) ? '<img alt="Logo organizzazione" src="'+esc(org.logoData)+'">' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V4h12v17M10 21v-4h4v4M9 8h1m4 0h1m-6 4h1m4 0h1"/></svg>';
   return '<div class="org-identity-panel"><h3>Identità dell’organizzazione</h3><div class="org-logo-row"><span class="org-logo-preview" id="orgLogoPreview">'+logo+'</span><div><span class="org-logo-label">Logo aziendale</span><div class="org-logo-controls"><button type="button" class="org-logo-upload" id="orgLogoChoose" aria-describedby="orgLogoHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span id="orgLogoChooseText">'+(validLogoData(org.logoData)?'Sostituisci logo':'Carica logo')+'</span></button><span id="orgLogoFilename" class="org-logo-filename" role="status">'+(validLogoData(org.logoData)?'Logo caricato':'Nessun logo caricato')+'</span></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" hidden aria-label="Logo aziendale"><small class="muted" id="orgLogoHelp">PNG, JPG o WEBP · massimo 2 MB</small><p id="orgLogoNotice" role="status"></p><button type="button" id="orgLogoRemove" class="secondary" '+(validLogoData(org.logoData)?'':'hidden')+'>Rimuovi logo</button></div></div><div class="org-identity-grid">'+orgProfileFields.map(([key,label])=>'<label>'+label+'<input name="'+key+'" maxlength="250" '+(key==="email"||key==="pec"?'type="email"':key==="phone"?'type="tel"':'type="text"')+' value="'+esc(org[key])+'"></label>').join("")+'</div></div>';
@@ -601,9 +602,9 @@ function renderExtra() {
       esc(current.sector) +
       '"></label><label>Referente<input name="contact" placeholder="Es. Mario Rossi, responsabile IT" value="' +
       esc(current.contact) +
-      '"></label>' + organizationIdentityHTML(current) + '<div class="visura-panel"><h3>Visura camerale</h3><p class="muted">Allega una visura camerale, ad esempio visura_azienda.pdf, per conservare il documento identificativo dell’impresa. Non viene analizzato automaticamente.</p><label class="dropzone" id="visuraDrop"><span class="upload-symbol">↑</span><strong>Seleziona o trascina il PDF</strong><span>PDF · massimo 2 MB</span><input type="file" name="visura" accept="application/pdf,.pdf"></label><p id="visuraStatus" role="status">' +
+      '"></label>' + organizationIdentityHTML(current) + '<div class="visura-panel"><h3>Visura camerale</h3><p class="muted">Allega la visura: AIO ACT leggerà il PDF direttamente nel browser, estrarrà i dati aziendali e compilerà i campi disponibili. Controlla sempre i valori prima di salvare.</p><label class="dropzone" id="visuraDrop"><span class="upload-symbol">↑</span><strong>Seleziona o trascina il PDF</strong><span>PDF · massimo 2 MB</span><input type="file" name="visura" accept="application/pdf,.pdf"></label><p id="visuraStatus" role="status">' +
       esc(current.visura || "Nessun documento allegato") +
-      '</p><div class="visura-actions"><button type="button" class="secondary" id="visuraOpen" ' +
+      '</p><p id="visuraAnalysisStatus" class="muted" role="status"></p><div id="visuraExtractedPanel" class="visura-extracted" hidden><strong>Dati individuati nella visura</strong><p id="visuraExtractedSummary" class="muted"></p><button type="button" class="secondary" id="visuraApplyAll">Sostituisci i campi con i dati estratti</button><small>I campi già compilati non vengono sovrascritti automaticamente. Puoi applicare tutti i valori con questo pulsante.</small></div><div class="visura-actions"><button type="button" class="secondary" id="visuraOpen" ' +
       (current.visuraData || (managed && current.visura) ? "" : "hidden") +
       '>Apri PDF</button><button type="button" class="secondary" id="visuraRemove" ' +
       (current.visura ? "" : "hidden") +
@@ -699,7 +700,7 @@ function renderExtra() {
       drop = $("visuraDrop"),
       status = $("visuraStatus");
     let pending = null,
-      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false;
+      removed = false, pendingLogo = undefined, logoSequence = 0, logoReading = false, analysisSequence = 0, extractedVisura = null, analysisBusy = false;
     const logoNotice = $("orgLogoNotice");
     const logoPreview = $("orgLogoPreview");
     const logoChooseText = $("orgLogoChooseText");
@@ -725,22 +726,71 @@ function renderExtra() {
       if(managed && current.role==="viewer")return;
       logoSequence++;logoReading=false;pendingLogo=null;form.elements.logo.value="";logoPreview.textContent="—";$("orgLogoRemove").hidden=true;logoChooseText.textContent="Carica logo";logoFilename.textContent="Nessun logo caricato";logoNotice.textContent="Logo da rimuovere al salvataggio.";
     };
+    const analysisStatus = $("visuraAnalysisStatus");
+    const extractedPanel = $("visuraExtractedPanel");
+    const extractedSummary = $("visuraExtractedSummary");
+    const profileKeys = ["name", "displayName", "vat", "fiscalCode", "legalForm", "ateco", "rea", "registrationDate", "incorporationDate", "address", "postalCode", "city", "province", "country", "email", "pec"];
+    function applyExtractedValues(overwrite = false) {
+      if (!extractedVisura?.values) return;
+      let applied = 0, skipped = 0, missing = [];
+      const entries = Object.entries(extractedVisura.values);
+      // The registry's legal denomination is shown in both the main company-name
+      // field and the profile identity field. Keep the two values synchronized.
+      if (extractedVisura.values.name && !extractedVisura.values.displayName) {
+        entries.push(["displayName", extractedVisura.values.name]);
+      }
+      for (const [key, value] of entries) {
+        if (!profileKeys.includes(key) || typeof value !== "string" || !value.trim()) continue;
+        const input = form.elements.namedItem(key);
+        if (!input || !("value" in input)) { missing.push(key); continue; }
+        const nextValue = value.trim();
+        const currentValue = String(input.value || "").trim();
+        if (overwrite || !currentValue) { input.value = nextValue; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); applied++; }
+        else if (currentValue !== nextValue) skipped++;
+      }
+      const details = [];
+      if (skipped) details.push(skipped + " campi già compilati lasciati invariati");
+      if (missing.length) details.push("campi non presenti nel modulo: " + missing.join(", "));
+      analysisStatus.textContent = applied + " campi compilati automaticamente" + (details.length ? " · " + details.join(" · ") : "") + ". Controlla i valori e salva il profilo.";
+    }
+    $("visuraApplyAll").onclick = () => applyExtractedValues(true);
     async function choose(file) {
       if (!file) return;
+      const sequence = ++analysisSequence;
+      analysisBusy = false;
+      pending = null;
+      analysisStatus.textContent = "Verifica del documento…";
+      extractedPanel.hidden = true;
+      extractedVisura = null;
       const header = await file.slice(0, 5).text();
-      if (
-        !/\.pdf$/i.test(file.name) ||
-        header !== "%PDF-" ||
-        file.size > 2 * 1024 * 1024
-      ) {
-        status.textContent = "Seleziona un PDF non superiore a 2 MB.";
+      if (!form.isConnected || sequence !== analysisSequence) return;
+      if (!/\.pdf$/i.test(file.name) || header !== "%PDF-" || file.size > 2 * 1024 * 1024) {
+        pending = null;
+        analysisStatus.textContent = "Seleziona un PDF valido non superiore a 2 MB.";
         return;
       }
       pending = file;
       removed = false;
-      status.textContent =
-        file.name + " · " + Math.ceil(file.size / 1024) + " KB · da salvare";
+      delete target.visuraExtraction;
+      status.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KB · da salvare";
       $("visuraRemove").hidden = false;
+      analysisBusy = true;
+      try {
+        const result = await readVisuraPdf(file, message => {
+          if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = message;
+        });
+        if (sequence !== analysisSequence || !form.isConnected) return;
+        analysisBusy = false;
+        extractedVisura = result;
+        target.visuraExtraction = { status: "unverified", extractedAt: result.extractedAt, method: result.method, pages: result.pages, values: result.values };
+        extractedPanel.hidden = false;
+        extractedSummary.textContent = Object.entries(result.values).map(([key, value]) => key + ": " + value).join(" · ");
+        applyExtractedValues(false);
+        analysisStatus.textContent += " Estrazione completata: " + Object.keys(result.values).length + " informazioni individuate. " + (result.warning ? result.warning + " " : "") + "Verifica prima di salvare.";
+      } catch (error) {
+        if (sequence === analysisSequence) analysisBusy = false;
+        if (sequence === analysisSequence && form.isConnected) analysisStatus.textContent = (error.message || "Impossibile analizzare la visura.") + " Il PDF può comunque essere conservato.";
+      }
     }
     form.elements.visura.onchange = (e) => choose(e.target.files[0]);
     drop.ondragover = (e) => {
@@ -754,7 +804,13 @@ function renderExtra() {
       choose(e.dataTransfer.files[0]);
     };
     $("visuraRemove").onclick = () => {
+      analysisSequence++;
+      analysisBusy = false;
       pending = null;
+      extractedVisura = null;
+      delete target.visuraExtraction;
+      extractedPanel.hidden = true;
+      analysisStatus.textContent = "";
       removed = true;
       form.elements.visura.value = "";
       status.textContent = "Documento da rimuovere al salvataggio";
@@ -772,6 +828,7 @@ function renderExtra() {
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (current !== target || (managed && current.role === "viewer")) return;
+      if (analysisBusy) {analysisStatus.textContent="Attendi il completamento dell’analisi della visura prima di salvare.";return;}
       if (logoReading) {logoNotice.textContent="Attendi la lettura del logo prima di salvare.";return;}
       if (!form.elements.name.value.trim()) { alert("Inserisci una denominazione valida."); return; }
       let f = new FormData(form),
@@ -786,9 +843,11 @@ function renderExtra() {
             reader.readAsDataURL(file);
           });
           target.visura = file.name;
+          if (extractedVisura) target.visuraExtraction = { status: "unverified", extractedAt: extractedVisura.extractedAt, method: extractedVisura.method, pages: extractedVisura.pages, values: extractedVisura.values };
         } else if (removed) {
           delete target.visura;
           delete target.visuraData;
+          delete target.visuraExtraction;
         }
         if(current !== target || !form.isConnected)throw new Error("Organizzazione cambiata durante il salvataggio.");
         if(pendingLogo===null)delete target.logoData;

@@ -123,8 +123,11 @@ test("registration UI, email verification, account menu and server organization 
   await selectOrg(page,/Organizzazione privata/);
   await navigate(page,"profile");
   await page.locator('#profileform [name="sector"]').fill("Servizi");
+  await page.locator('#profileform [name="legalForm"]').fill("Società a responsabilità limitata");
+  await page.locator('#profileform [name="ateco"]').fill("62.01.00");
   await page.locator('#profileform [name="visura"]').setInputFiles({name:"visura.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\n%%EOF")});
   await expect(page.locator("#visuraStatus")).toContainText("da salvare");
+  await expect(page.locator("#visuraAnalysisStatus")).toContainText("Il PDF può comunque essere conservato.");
   await page.getByRole("button",{name:"Salva profilo"}).click();
   await page.getByRole("button",{name:"Salva modifiche sul server"}).click();
   await expect(page.locator("#accountStatus")).toContainText("Salvataggio completato.");
@@ -133,6 +136,8 @@ test("registration UI, email verification, account menu and server organization 
   await selectOrg(page,/Organizzazione privata/);
   await navigate(page,"profile");
   await expect(page.locator('#profileform [name="sector"]')).toHaveValue("Servizi");
+  await expect(page.locator('#profileform [name="legalForm"]')).toHaveValue("Società a responsabilità limitata");
+  await expect(page.locator('#profileform [name="ateco"]')).toHaveValue("62.01.00");
   const download=page.waitForEvent("download");
   await page.getByRole("button",{name:"Apri PDF"}).click();
   expect((await download).suggestedFilename()).toBe("visura.pdf");
