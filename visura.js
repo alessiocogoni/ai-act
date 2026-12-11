@@ -86,6 +86,8 @@ function extractVisuraData(rawText) {
   const values = {};
   values.name = lineValue(text, labelAliases.name, 180) ||
     firstMatch(text, [/(?:^|\n)\s*Denominazione\s*[:：]?\s*([^\n]{2,180})/i]);
+  // Keep the registered name isolated when PDF extraction joins adjacent rows.
+  values.name = clean(values.name.split(/\\n|\r?\n/)[0].replace(/\s+Classificazione\s+ATECO.*$/i, ""));
   // The UI exposes the registered company name in two separate fields.
   values.displayName = values.name;
   // Chamber of Commerce PDFs often use two-column tables without colons.
