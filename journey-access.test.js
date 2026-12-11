@@ -33,7 +33,7 @@ test("maps the evidence navigation alias to the final documents step", () => {
 });
 
 test("keeps dashboard, settings and advisor outside the guided sequence", () => {
-  for (const page of ["dashboard", "settings", "advisor"]) {
+  for (const page of ["dashboard", "settings", "advisor", "audit"]) {
     assert.deepEqual(resolveJourneyAccess(page, organization, { steps }), { allowed: true });
   }
 });
