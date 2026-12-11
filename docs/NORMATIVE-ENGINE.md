@@ -18,7 +18,7 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 - `role`: `provider`, `deployer`, `both` oppure `unknown`.
 - `scenario`: `annex1`, `annex3`, `other` oppure `unknown`. È uno screening dichiarato, non una classificazione legale approvata.
 - `facts`: oggetto di fatti booleani o categoriali; i valori non presenti sono trattati come mancanti.
-- `asOf`: data ISO `YYYY-MM-DD`; se omessa usa la data di revisione del registro.
+- `asOf`: data ISO `YYYY-MM-DD`; se omessa il motore usa la data corrente UTC del server. La data di revisione del registro resta metadato della fonte e non sostituisce la data effettiva di valutazione. Il backend non accetta `asOf` dal client: la data è generata dal server.
 
 ## Stati
 
