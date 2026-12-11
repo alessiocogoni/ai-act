@@ -270,6 +270,8 @@ test("registration UI, email verification, account menu and server organization 
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
   await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
+  await expect(page.locator("#auditEvents")).toContainText("Valutazione normativa esaminata");
+  await expect(page.locator("#auditEvents")).toContainText("Nuova valutazione normativa richiesta");
   const other=await playwright.request.newContext({baseURL:base});
   try{
     const reader=emailFor("reader");
