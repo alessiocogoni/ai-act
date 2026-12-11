@@ -6,7 +6,7 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 
 - Il motore è deterministico e non usa LLM per decidere applicabilità o decorrenze.
 - Legge solo fatti esplicitamente dichiarati. Non trasforma un'inferenza o una risposta mancante in un fatto.
-- Ogni esito conserva identificativo della regola, articoli, fonti, versione del registro, data di valutazione e base fattuale.
+- Ogni esito conserva identificativo della regola, articoli, fonti, versione del registro normativo, versione separata del motore, data di valutazione e base fattuale.
 - Gli stati non equivalgono a conformità o violazione: non esiste uno stato "compliant".
 - Le classificazioni ad alto rischio e i casi di possibile divieto richiedono revisione umana.
 - Il risultato dichiara sempre `legalConclusion: false`.
@@ -52,7 +52,7 @@ Stato: baseline implementata nella PR #7; richiede validazione normativa special
 ## Persistenza multi-tenant
 
 Il backend espone:
-- `POST /api/orgs/:id/normative-assessments`: owner/editor possono creare una valutazione. Il server esegue il motore con la versione del registro presente sul server; il client non può imporre una data storica.
+- `POST /api/orgs/:id/normative-assessments`: owner/editor possono creare una valutazione, eventualmente collegata a `systemId`. Il server verifica che il sistema appartenga alla stessa organizzazione ed esegue il motore installato sul server; il client non può imporre una data storica o versioni diverse.
 - `GET /api/orgs/:id/normative-assessments`: elenco sintetico, accessibile ai membri dell'organizzazione.
 - `GET /api/orgs/:id/normative-assessments/:assessmentId`: dettaglio dei fatti dichiarati, del risultato e delle versioni, sempre filtrato per organizzazione.
 - `PATCH /api/orgs/:id/normative-assessments/:assessmentId`: owner/editor aggiornano fatti e contesto con `expectedVersion`; il server applica concorrenza ottimistica e crea uno snapshot immutabile a ogni modifica.
