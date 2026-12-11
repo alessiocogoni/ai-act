@@ -1,5 +1,7 @@
 import {test,expect} from "@playwright/test";
-import { seedJourneyOrganization } from "./journey-fixture.js";for(const width of [1440,390]){
+import { seedJourneyOrganization } from "./journey-fixture.js";
+
+for(const width of [1440,390]){
   test("top navigation remains accessible at "+width,async({page})=>{
     await page.setViewportSize({width,height:900});
     await page.route("**/api/status",route=>route.fulfill({json:{available:false,accountEnabled:false}}));
