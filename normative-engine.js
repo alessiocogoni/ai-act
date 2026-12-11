@@ -14,6 +14,7 @@ const QUESTIONS = Object.freeze({
   deployerUseProhibited: "L'organizzazione intende utilizzare il sistema per generare o manipolare tale materiale?",
   usesSpecialCategoryDataForBias: "Per rilevare o correggere bias vengono trattati dati personali appartenenti a categorie particolari?",
   biasLikelyHarm: "Il bias da rilevare può incidere su salute o sicurezza, diritti fondamentali o discriminazione vietata?",
+  highRiskClassificationValidated: "La classificazione del sistema come ad alto rischio è stata verificata e approvata da una persona competente?",
   strictlyNecessary: "Il trattamento di questi dati è strettamente necessario per rilevare o correggere il bias?",
   alternativeDataIneffective: "È documentato che dati sintetici, anonimi o altri dati non consentono di raggiungere efficacemente l'obiettivo?",
   safeguardsInPlace: "Sono documentate misure di protezione, accesso limitato, divieto di trasferimento a terzi e cancellazione?",
@@ -163,7 +164,17 @@ function evaluateBias(role, scenario, facts, asOf) {
     });
   }
 
-  const highRiskProvider = providerRole(role) && ["annex1", "annex3"].includes(scenario);
+  const highRiskCandidate = role === "provider" && ["annex1", "annex3"].includes(scenario);
+  const highRiskValidated = bool(facts.highRiskClassificationValidated);
+  const highRiskProvider = highRiskCandidate && highRiskValidated === true;
+  if (highRiskCandidate && highRiskValidated === null) {
+    return result("bias-detection-special-data", "needs_information", "Per distinguere l'art. 4a(1) dall'art. 4a(2) occorre prima validare la classificazione ad alto rischio dichiarata.", {
+      missingFacts: ["highRiskClassificationValidated"],
+      basis: { ...basis, usesSpecialCategoryDataForBias: true },
+      asOf,
+    });
+  }
+
   const harm = bool(facts.biasLikelyHarm);
   const necessary = bool(facts.strictlyNecessary);
   const alternatives = bool(facts.alternativeDataIneffective);
@@ -171,6 +182,7 @@ function evaluateBias(role, scenario, facts, asOf) {
   const fullBasis = {
     ...basis,
     usesSpecialCategoryDataForBias: true,
+    highRiskClassificationValidated: highRiskCandidate ? highRiskValidated : null,
     highRiskProvider,
     biasLikelyHarm: harm,
     strictlyNecessary: necessary,
@@ -178,7 +190,8 @@ function evaluateBias(role, scenario, facts, asOf) {
     safeguardsInPlace: safeguards,
   };
 
-  if (!highRiskProvider && harm === false) {
+  const paragraphTwoApplies = !highRiskProvider;
+  if (paragraphTwoApplies && harm === false) {
     return result("bias-detection-special-data", "review_required", "Per i casi dell'art. 4a(2), il bias deve poter incidere su salute/sicurezza, diritti fondamentali o discriminazione vietata. La condizione è stata dichiarata assente.", {
       basis: fullBasis, asOf, review: true,
     });
@@ -190,7 +203,7 @@ function evaluateBias(role, scenario, facts, asOf) {
   }
 
   const missing = [];
-  if (!highRiskProvider && harm === null) missing.push("biasLikelyHarm");
+  if (paragraphTwoApplies && harm === null) missing.push("biasLikelyHarm");
   if (necessary === null) missing.push("strictlyNecessary");
   if (alternatives === null) missing.push("alternativeDataIneffective");
   if (safeguards === null) missing.push("safeguardsInPlace");
