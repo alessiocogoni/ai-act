@@ -515,7 +515,7 @@ const server = createServer(async (req, res) => {
         const createdAt = Date.now();
         const reviewStatus = value.outcome === "reviewed" ? "reviewed" : "unreviewed";
         transaction(() => {
-          const updated = db.prepare("UPDATE normative_assessments SET review_status = ? WHERE org_id = ? AND id = ? AND version = ?").run(reviewStatus, id, assessmentId, value.assessmentVersion);
+          const updated = db.prepare("UPDATE normative_assessments SET review_status = ?, updated_at = ? WHERE org_id = ? AND id = ? AND version = ?").run(reviewStatus, createdAt, id, assessmentId, value.assessmentVersion);
           if (updated.changes !== 1) throw error(409, "La valutazione è stata aggiornata. Ricarica la versione più recente.");
           db.prepare("INSERT INTO normative_assessment_reviews (id, org_id, assessment_id, assessment_version, reviewer_id, created_at, outcome, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(reviewId, id, assessmentId, value.assessmentVersion, account.id, createdAt, value.outcome, value.note.trim());
           audit.append({
