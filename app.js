@@ -2276,7 +2276,7 @@ function bindNormativeAssessment(system, form, readonly) {
     }).join("");
     return '<div class="normative-engine-summary"><h3>Esiti dello screening</h3><p class="muted">Versione registro ' +
       esc(record.registryVersion) + " · motore " + esc(record.engineVersion) +
-      " · revisione " + esc(result.evaluatedAt) + " · valutazione " + esc(record.reviewStatus) +
+      " · revisione " + esc(result.evaluatedAt) + " · stato " + esc(record.reviewStatus === "unreviewed" ? "in attesa di revisione umana" : record.reviewStatus) +
       "</p>" + items + '<p class="normative-engine-disclaimer">' + esc(result.note) +
       " Le dichiarazioni non sono evidenze verificate e gli esiti non sono ancora approvati da un revisore umano.</p></div>";
   }
@@ -2297,7 +2297,7 @@ function bindNormativeAssessment(system, form, readonly) {
     const meta = '<p class="normative-engine-meta">Versione ' + esc(record.version) +
       " · registro " + esc(record.registryVersion) +
       " · motore " + esc(record.engineVersion) +
-      " · stato " + esc(record.reviewStatus) + "</p>";
+      " · stato " + esc(record.reviewStatus === "unreviewed" ? "in attesa di revisione umana" : record.reviewStatus) + "</p>";
     flow.innerHTML = meta + (question ? renderQuestion(question) : renderSummary(record.result));
     flow.querySelectorAll("[data-engine-answer]").forEach(button => {
       button.addEventListener("click", () => answer(button.dataset.engineKey, button.dataset.engineValue));
