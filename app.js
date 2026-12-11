@@ -2200,7 +2200,11 @@ function bindServerNormativeAssessment(system, form) {
     const result = active.result || {};
     const evaluations = Array.isArray(result.evaluations) ? result.evaluations : [];
     const next = result.nextQuestion;
+    const unresolved = evaluations.some(item => item.status === "needs_information");
     const history = Array.isArray(active.versions) ? active.versions : [];
+    const reviews = Array.isArray(active.reviews) ? active.reviews : [];
+    const latestReview = reviews[0] || null;
+    const changesRequested = latestReview?.assessmentVersion === active.version && latestReview?.outcome === "changes_requested";
     const rows = evaluations.map(item => {
       const legalLabels = { binding: "norma vincolante", non_binding: "orientamento non vincolante", reference_only: "testo di riferimento", draft_non_binding: "bozza non vincolante" };
       const sourceLinks = (item.sourceIds || []).map(id => NORMATIVE_SOURCE_BY_ID[id])
@@ -2222,15 +2226,53 @@ function bindServerNormativeAssessment(system, form) {
     </div>
     <p class="normative-review-note">Stato: ${active.reviewStatus === "reviewed" ? "Revisionata da una persona" : "Non ancora revisionata"}. Le risposte sono dichiarazioni, non evidenze verificate. Nessun esito equivale a una certificazione o a una conclusione legale.</p>
     <div class="normative-rule-list">${rows || '<p class="muted">Nessun esito disponibile.</p>'}</div>
-    ${next ? `<form id="normativeAnswerForm" class="normative-question">
+    ${changesRequested ? '<p class="normative-complete-note">Il revisore ha richiesto una nuova valutazione. Questa versione resta conservata nello storico.</p>' : active.reviewStatus === "reviewed" ? '<p class="normative-complete-note">Questa versione è stata esaminata da una persona. Le modifiche sono bloccate; per nuovi fatti avvia una nuova valutazione, mantenendo lo storico.</p>' : next ? `<form id="normativeAnswerForm" class="normative-question">
       <h3>Prossima informazione necessaria</h3><p>${safe(next.prompt)}</p>
       <label>La tua risposta<select name="answer" required>${questionControl(next.key)}</select></label>
       <p class="field-help">La risposta viene registrata come dichiarata e genera una nuova versione della valutazione.</p>
       ${readonly ? '<p class="muted">Il tuo ruolo consente la sola lettura.</p>' : '<button type="submit">Salva risposta e continua</button>'}
-    </form>` : '<p class="normative-complete-note">Non risultano altre domande nel perimetro attualmente modellato. Verifica comunque gli esiti e le informazioni mancanti con una persona competente.</p>'}
-    <details class="normative-history"><summary>Cronologia delle revisioni (${history.length})</summary><ol>${history.map(item => '<li>Versione ' + safe(item.version) + ' · ' + safe(item.createdAt ? new Date(item.createdAt).toLocaleString("it-IT") : "") + ' · registro ' + safe(item.registryVersion) + ' · motore ' + safe(item.engineVersion) + '</li>').join("")}</ol></details>
+    </form>` : unresolved ? '<p class="normative-review-note">Restano informazioni mancanti, ma non è disponibile una domanda automatica per completarle. Non segnare questa valutazione come esaminata: richiede un approfondimento umano.</p>' : '<p class="normative-complete-note">Non risultano altre domande nel perimetro attualmente modellato. Verifica gli esiti e le informazioni mancanti con una persona competente.</p>'}
+    ${!readonly && !next && !unresolved && active.reviewStatus === "unreviewed" && !changesRequested ? `<form id="normativeReviewForm" class="normative-question">
+      <h3>Revisione umana</h3>
+      <label>Nota del revisore<textarea name="note" minlength="10" maxlength="2000" required placeholder="Descrivi cosa hai esaminato o quali nuovi elementi sono necessari."></textarea></label>
+      <p class="field-help">La revisione attesta l'esame umano di questa versione; non certifica la conformità legale.</p>
+      <div class="normative-review-actions"><button type="submit" name="outcome" value="reviewed">Segna come esaminata</button><button type="submit" class="secondary" name="outcome" value="changes_requested">Richiedi nuova valutazione</button></div>
+    </form>` : ""}
+    ${!readonly && !next && !unresolved && (active.reviewStatus === "reviewed" || changesRequested) ? '<button type="button" class="secondary" id="newNormativeAssessment">Avvia nuova valutazione</button>' : ""}
+    <details class="normative-history"><summary>Cronologia delle versioni (${history.length})</summary><ol>${history.map(item => '<li>Versione ' + safe(item.version) + ' · ' + safe(item.createdAt ? new Date(item.createdAt).toLocaleString("it-IT") : "") + ' · registro ' + safe(item.registryVersion) + ' · motore ' + safe(item.engineVersion) + '</li>').join("")}</ol></details>
+    <details class="normative-history"><summary>Revisioni umane (${reviews.length})</summary><ol>${reviews.map(item => '<li>' + safe(item.outcome === "reviewed" ? "Esaminata" : "Nuova valutazione richiesta") + ' · versione ' + safe(item.assessmentVersion) + ' · ' + safe(new Date(item.createdAt).toLocaleString("it-IT")) + ' · ' + safe(item.note) + '</li>').join("")}</ol></details>
     <button type="button" class="secondary" id="reloadNormativeAssessment">Aggiorna valutazione</button>
     <p class="field-help">${safe(result.note || "")}</p>`;
+    const reviewForm = $("normativeReviewForm");
+    if (reviewForm) reviewForm.onsubmit = async event => {
+      event.preventDefault();
+      if (loading) return;
+      const outcome = event.submitter?.value || "reviewed";
+      const note = reviewForm.elements.note.value;
+      if (note.trim().length < 10) return;
+      loading = true;
+      const submit = event.submitter || reviewForm.querySelector('[type="submit"]');
+      submit.disabled = true;
+      try {
+        await api(base + "/" + active.id + "/review", "POST", {
+          assessmentVersion: active.version,
+          outcome,
+          note,
+        });
+        active = await api(base + "/" + active.id);
+        renderDetail();
+      } catch (error) {
+        panel.insertAdjacentHTML("afterbegin", '<p class="normative-error" role="alert">' + safe(error.message) + '</p>');
+      } finally {
+        loading = false;
+        if (submit.isConnected) submit.disabled = false;
+      }
+    };
+    const newAssessment = $("newNormativeAssessment");
+    if (newAssessment) newAssessment.onclick = () => {
+      active = null;
+      renderStart();
+    };
     const answerForm = $("normativeAnswerForm");
     if (answerForm && !readonly) answerForm.onsubmit = async event => {
       event.preventDefault();
@@ -2266,7 +2308,8 @@ function bindServerNormativeAssessment(system, form) {
         active = null;
         renderStart();
       } else {
-        active = await api(base + "/" + list[0].id);
+        const candidate = list.find(item => item.reviewStatus === "unreviewed" && item.nextQuestion) || list.find(item => item.reviewStatus === "unreviewed") || list[0];
+        active = await api(base + "/" + candidate.id);
         renderDetail();
       }
     } catch (error) {
@@ -2538,6 +2581,10 @@ async function renderAudit() {
       "invitation.created": "Invito creato",
       "invitation.revoked": "Invito revocato",
       "invitation.delivery_failed": "Invio invito non riuscito",
+      "normative.assessment.created": "Valutazione normativa creata",
+      "normative.assessment.updated": "Valutazione normativa aggiornata",
+      "normative.assessment.reviewed": "Valutazione normativa esaminata",
+      "normative.assessment.changes_requested": "Nuova valutazione normativa richiesta",
     };
     const eventsBox = content.querySelector("#auditEvents");
     if (!eventsBox) return;
@@ -2546,9 +2593,11 @@ async function renderAudit() {
       ? '<div class="scroll"><table><thead><tr><th>Data e ora</th><th>Operazione</th><th>Dettagli</th><th>Riferimento</th></tr></thead><tbody>' +
         events.map(event => {
           const metadata = event.metadata || {};
-          const details = Array.isArray(metadata.changedFields)
-            ? "Campi: " + metadata.changedFields.join(", ")
-            : metadata.role
+          const details = Number.isInteger(metadata.assessmentVersion)
+            ? "Valutazione v" + metadata.assessmentVersion + " · " + (metadata.outcome === "reviewed" ? "esaminata" : "nuova valutazione richiesta")
+            : Array.isArray(metadata.changedFields)
+              ? "Campi: " + metadata.changedFields.join(", ")
+              : metadata.role
               ? "Ruolo: " + metadata.role
               : Number.isInteger(metadata.toVersion)
                 ? "Versione " + metadata.fromVersion + " → " + metadata.toVersion

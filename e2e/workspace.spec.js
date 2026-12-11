@@ -163,6 +163,7 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessment.reviewStatus).toBe("unreviewed");
   expect(assessment.result.legalConclusion).toBe(false);
   expect(assessment.result.nextQuestion.key).toBe("generatesOrManipulatesRelevantMaterial");
+  expect((await page.request.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{assessmentVersion:1,outcome:"reviewed",note:"Revisione prima del completamento."}})).status()).toBe(409);
   const updatedAssessmentResponse=await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
     expectedVersion:1,
     facts:{
@@ -200,6 +201,37 @@ test("registration UI, email verification, account menu and server organization 
   expect(assessmentDetail.engineVersion).toBe("1.1.0");
   expect(assessmentDetail.versions[0].engineVersion).toBe("1.1.0");
   expect(assessmentDetail.versions.map(item=>item.version)).toEqual([2,1]);
+  expect(assessmentDetail.reviews).toHaveLength(0);
+  const reviewResponse=await page.request.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{
+    assessmentVersion:2,outcome:"reviewed",note:"Ho esaminato la versione e le fonti dichiarate."
+  }});
+  expect(reviewResponse.status()).toBe(201);
+  expect((await reviewResponse.json()).reviewStatus).toBe("reviewed");
+  expect((await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
+    expectedVersion:2,facts:{safetyComponent:false}
+  }})).status()).toBe(409);
+  const reopenResponse=await page.request.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{
+    assessmentVersion:2,outcome:"changes_requested",note:"Richiedo una nuova valutazione dopo ulteriori verifiche."
+  }});
+  expect(reopenResponse.status()).toBe(201);
+  expect((await reopenResponse.json()).reviewStatus).toBe("reviewed");
+  expect((await page.request.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{
+    expectedVersion:2,facts:{safetyComponent:false}
+  }})).status()).toBe(409);
+  const reviewedDetail=await (await page.request.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).json();
+  expect(reviewedDetail.reviewStatus).toBe("reviewed");
+  expect(reviewedDetail.versions.map(item=>item.version)).toEqual([2,1]);
+  expect(reviewedDetail.reviews).toHaveLength(2);
+  expect(reviewedDetail.reviews.map(item=>item.outcome)).toContain("reviewed");
+  expect(reviewedDetail.reviews.map(item=>item.outcome)).toContain("changes_requested");
+  expect((await page.request.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{
+    assessmentVersion:1,outcome:"reviewed",note:"Tentativo su versione non aggiornata."
+  }})).status()).toBe(409);
+  const newAssessmentResponse=await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
+    role:"provider",scenario:"other",facts:{}
+  }});
+  expect(newAssessmentResponse.status()).toBe(201);
+  expect((await newAssessmentResponse.json()).id).not.toBe(assessment.id);
   const article4aResponse=await page.request.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{
     role:"both",scenario:"annex3",facts:{
       usesSpecialCategoryDataForBias:true,biasProcessingRole:"both",
@@ -238,9 +270,17 @@ test("registration UI, email verification, account menu and server organization 
   await page.getByRole("button",{name:"Salva risposta e continua"}).click();
   await expect(page.locator("#normativeServerContent")).toContainText("Versione 2");
   await expect(page.locator("#normativeServerContent")).toContainText("categorie particolari");
+  await page.reload();
+  await selectOrg(page,/Organizzazione privata/);
+  await navigate(page,"systems");
+  await page.locator('[data-assess="system-normative-ui"]').click();
+  await expect(page.locator("#normativeServerContent")).toContainText("Versione 2");
+  await expect(page.locator("#normativeServerContent")).toContainText("categorie particolari");
   await navigate(page,"audit");
   await expect(page.locator("#auditIntegrity")).toContainText("Integrità della catena verificata");
   await expect(page.locator("#auditEvents")).toContainText("Organizzazione creata");
+  await expect(page.locator("#auditEvents")).toContainText("Valutazione normativa esaminata");
+  await expect(page.locator("#auditEvents")).toContainText("Nuova valutazione normativa richiesta");
   const other=await playwright.request.newContext({baseURL:base});
   try{
     const reader=emailFor("reader");
@@ -259,6 +299,7 @@ test("registration UI, email verification, account menu and server organization 
     expect((await other.get("/api/orgs/"+id+"/normative-assessments")).status()).toBe(200);
     expect((await other.get("/api/orgs/"+id+"/normative-assessments/"+assessment.id)).status()).toBe(200);
     expect((await other.patch("/api/orgs/"+id+"/normative-assessments/"+assessment.id,{headers,data:{expectedVersion:2,facts:{safetyComponent:false}}})).status()).toBe(403);
+    expect((await other.post("/api/orgs/"+id+"/normative-assessments/"+assessment.id+"/review",{headers,data:{assessmentVersion:3,outcome:"reviewed",note:"Tentativo di revisione da viewer."}})).status()).toBe(403);
     expect((await other.post("/api/orgs/"+id+"/normative-assessments",{headers,data:{role:"provider",scenario:"other",facts:{}}})).status()).toBe(403);
     const updatedAudit=await (await page.request.get("/api/orgs/"+id+"/audit?limit=100")).json();
     expect(updatedAudit.integrity.valid).toBe(true);
@@ -266,6 +307,8 @@ test("registration UI, email verification, account menu and server organization 
     expect(updatedAudit.events.map(event=>event.action)).toContain("membership.invitation_accepted");
     expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.created");
     expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.updated");
+    expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.reviewed");
+    expect(updatedAudit.events.map(event=>event.action)).toContain("normative.assessment.changes_requested");
     const workspace=await(await other.get("/api/orgs/"+id)).json();
     expect(workspace.role).toBe("viewer");
     expect(workspace.visuraData).toBeUndefined();
