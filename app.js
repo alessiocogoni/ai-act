@@ -1,5 +1,5 @@
 import { assess, assessmentChecks, localCopilot, sources, workspacePriorities, assessmentEvidence, validateWorkspaceBackup, validLogoData, complianceMatrix, complianceSummary, complianceStatuses, validComplianceData, validEvidencePdf, evidencePdfMaxBytes } from "./risk.js?v=normative-registry-20261211";
-import { NORMATIVE_SOURCE_BY_ID } from "./normative-registry.js?v=normative-registry-20261211";
+import { NORMATIVE_SOURCE_BY_ID, NORMATIVE_REGISTRY_REVIEWED_AT } from "./normative-registry.js?v=normative-registry-20261211";
 
 import { createAccountUI } from "./account-ui.js?v=account-pilot-final";
 import { advisorResponse, advisorDraft, advisorContext } from "./advisor.js?v=advisor-mvp-20261203";
@@ -2200,9 +2200,10 @@ function bindServerNormativeAssessment(system, form) {
     const next = result.nextQuestion;
     const history = Array.isArray(active.versions) ? active.versions : [];
     const rows = evaluations.map(item => {
+      const legalLabels = { binding: "norma vincolante", non_binding: "orientamento non vincolante", reference_only: "testo di riferimento", draft_non_binding: "bozza non vincolante" };
       const sourceLinks = (item.sourceIds || []).map(id => NORMATIVE_SOURCE_BY_ID[id])
-        .filter(source => source && typeof source.url === "string" && source.url.startsWith("https://"))
-        .map(source => '<a href="' + safe(source.url) + '" target="_blank" rel="noopener noreferrer">' + safe(source.title) + '</a>')
+        .filter(source => source && source.official === true && typeof source.url === "string" && source.url.startsWith("https://"))
+        .map(source => '<a href="' + safe(source.url) + '" target="_blank" rel="noopener noreferrer">' + safe(source.title) + ' · ' + safe(legalLabels[source.legalStatus] || "fonte ufficiale") + '</a>')
         .join(" · ");
       return `<details class="normative-rule">
         <summary><span>${safe(item.title)}</span><span class="normative-status">${safe(statusLabels[item.status] || item.status)}</span></summary>
@@ -2215,7 +2216,7 @@ function bindServerNormativeAssessment(system, form) {
       </details>`;
     }).join("");
     panel.innerHTML = `<div class="normative-meta">
-      <span>Versione ${safe(active.version)}</span><span>Registro ${safe(active.registryVersion)}</span><span>Motore ${safe(active.engineVersion)}</span><span>Valutata il ${safe(result.evaluatedAt || "")}</span>
+      <span>Versione ${safe(active.version)}</span><span>Registro ${safe(active.registryVersion)}</span><span>Motore ${safe(active.engineVersion)}</span><span>Fonti revisionate il ${safe(NORMATIVE_REGISTRY_REVIEWED_AT)}</span><span>Valutata il ${safe(result.evaluatedAt || "")}</span>
     </div>
     <p class="normative-review-note">Stato: ${active.reviewStatus === "reviewed" ? "Revisionata da una persona" : "Non ancora revisionata"}. Le risposte sono dichiarazioni, non evidenze verificate. Nessun esito equivale a una certificazione o a una conclusione legale.</p>
     <div class="normative-rule-list">${rows || '<p class="muted">Nessun esito disponibile.</p>'}</div>
