@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { seedJourneyOrganization } from "./journey-fixture.js";
 
 const sizes = [
   ["phone compact",320,568], ["phone portrait",390,844],
@@ -35,10 +36,13 @@ async function selectOverlay(page, trigger, option, below) {
 
 for(const [name,width,height] of sizes) {
   test("responsive: "+name, async ({page})=>{
+    // The full journey scenario needs more time on mobile and tablet CI viewports.
+    test.setTimeout(90000);
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
     await page.setViewportSize({width,height});
     await page.route("**/api/status",route=>route.fulfill({json:{available:false}}));
+    await seedJourneyOrganization(page);
     await page.goto("/");
     await expect(page.locator("#content h1")).toHaveText("Dashboard");
     await noOverflow(page);
