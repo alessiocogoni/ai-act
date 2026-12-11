@@ -1,4 +1,4 @@
-export const NORMATIVE_REGISTRY_VERSION = "2026-12-11.1";
+export const NORMATIVE_REGISTRY_VERSION = "2026-12-11.2";
 export const NORMATIVE_REGISTRY_REVIEWED_AT = "2026-12-11";
 
 export const NORMATIVE_SOURCES = Object.freeze([
