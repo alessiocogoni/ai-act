@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { seedJourneyOrganization } from "./journey-fixture.js";
 
 const port=process.env.E2E_PORT||"18764";
 const base="http://127.0.0.1:"+port;
@@ -40,9 +41,7 @@ async function local(page){
 test("mobile local legacy consultations, explicit selection and persistence",async({page})=>{
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await local(page);
-  await page.addInitScript(()=>{
-    if(!localStorage.getItem("aio-orgs-v2"))localStorage.setItem("aio-orgs-v2",JSON.stringify([{id:"previous",name:"Dati precedenti",data:{systems:[],tasks:[],interviews:[{name:"Colloquio HR",note:"CV",status:"Da fare"}],survey:[{name:"Questionario HR",note:"Team",status:"Completato"}]}}]));
-  });
+  await seedJourneyOrganization(page,{name:"Dati precedenti",extraData:{interviews:[{name:"Colloquio HR",note:"CV",status:"Da fare"}],survey:[{name:"Questionario HR",note:"Team",status:"Completato"}]}});
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
   await selectOrg(page,/Dati precedenti/);
@@ -64,7 +63,9 @@ test("mobile local legacy consultations, explicit selection and persistence",asy
   expect(errors).toEqual([]);
 });
 test("local screening saves and reloads evidence",async({page})=>{
-  await local(page);await page.goto("/");
+  await local(page);
+  await seedJourneyOrganization(page,{name:"Orienta Srl · Demo",complete:false});
+  await page.goto("/");
   await selectOrg(page,/Orienta Srl/);
   await navigate(page,"systems");
   await page.getByRole("button",{name:"Valuta",exact:true}).click();
