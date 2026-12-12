@@ -2,6 +2,13 @@
 
 Applicazione per censire gli usi dell’IA, orientarsi nel regolamento europeo e documentare il lavoro dell’organizzazione.
 
+## Pubblicazione dimostrativa
+
+La pubblicazione su GitHub Pages espone esclusivamente la modalità locale: ogni workspace resta nel browser dell'utente (localStorage), non viene sincronizzato tra dispositivi e non dispone di backup server. La pagina mostra un avviso esplicito quando il backend persistente non è disponibile. Non raccogliere né invitare a inserire dati personali, documenti aziendali o informazioni riservate in questa modalità.
+
+La modalità con account richiede il server Node.js, database e storage persistenti, HTTPS, configurazione dei segreti e test di sicurezza. Non abilitare registrazioni, email o provider AI finché informativa, termini, ruoli privacy, fornitori, trasferimenti e procedure di cancellazione/backup non sono stati completati e approvati. I documenti legali presenti sono bozze con dati del titolare e recapiti ancora da completare: non sono pronti per un'apertura commerciale.
+
+
 ## Avvio e collaudo
 
 Serve Node.js 24 o successivo.
