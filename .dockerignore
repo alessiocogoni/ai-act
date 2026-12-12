@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+npm-debug.log
+.env
+.env.*
+!.env.example
+private
+test-results
+playwright-report
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
