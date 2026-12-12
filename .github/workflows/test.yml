@@ -18,6 +18,11 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Validate container build and Compose configuration
+        run: |
+          touch .env
+          docker compose config --quiet
+          docker build --tag aio-act:test .
 
       - name: Upload browser diagnostics
         if: failure()
