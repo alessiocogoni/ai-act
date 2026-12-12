@@ -3022,6 +3022,7 @@ const accountUI = createAccountUI({api,esc,getCurrent:()=>current,getCredentials
   openBackup:()=>{const tools=$("content").querySelector(".technical-tools");if(tools){tools.open=true;tools.scrollIntoView({block:"start",behavior:"smooth"});}}
 });
 render();
+const localModeNotice = $("localModeNotice");
 if (
   location.protocol !== "file:" &&
   !location.hostname.endsWith(".github.io")
@@ -3030,6 +3031,7 @@ if (
     const status = await api("status");
     endpointAvailable = status.accountEnabled === true;
     accountUI.setStatus(status);
+    if (!endpointAvailable && localModeNotice) localModeNotice.hidden = false;
     if (endpointAvailable) {
       try {
         credentials = await api("me");
@@ -3038,7 +3040,11 @@ if (
         if (page === "settings") render();
       }
     }
-  } catch {}
+  } catch {
+    if (localModeNotice) localModeNotice.hidden = false;
+  }
+} else if (localModeNotice) {
+  localModeNotice.hidden = false;
 }
 
 accountUI.handleLink();
